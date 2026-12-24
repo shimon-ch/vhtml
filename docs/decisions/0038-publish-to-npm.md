@@ -15,7 +15,7 @@ npm の公開の条件（2026-12-24 に npm の文書で確認）:
 
 ## 決定
 
-- `@shimon-ch/vhtml-vite`、`@shimon-ch/vhtml-css`、`@shimon-ch/vhtml-elements` を 0.1.0 から公開する。`@shimon-ch/vhtml-motion` は中身がないので `private` のまま
+- `@shimon-ch/vhtml-vite`、`@shimon-ch/vhtml-css`、`@shimon-ch/vhtml-elements` を 0.1.0 から公開する
 - 3 つのパッケージの版は揃える
 - 初回だけ、所有者が手元から 2 要素認証で公開する。その後に各パッケージへ Trusted Publishing を登録する
 - 2 回目からは、版と同じ名前のタグ（`v0.1.1` など）の push で `publish.yml` が公開する

@@ -7,7 +7,6 @@
 | [`@shimon-ch/vhtml-vite`](./packages/vite/README.md) | HTML の解析から変換までを担う Vite プラグイン。展開と集約だけを行う |
 | [`@shimon-ch/vhtml-css`](./packages/css/README.md) | class なしで使える CSS |
 | [`@shimon-ch/vhtml-elements`](./packages/elements/README.md) | ネイティブ優先のコンポーネント |
-| `@shimon-ch/vhtml-motion` | アニメーション。枠だけ予約。公開しない |
 | `apps/site` | 見本サイト。GitHub Pages に出す。公開パッケージではない |
 
 ## 根底にある問い
