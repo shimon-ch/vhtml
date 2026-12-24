@@ -89,7 +89,6 @@ describe("APG（Disclosure の開閉と、Dialog の閉じ方）", () => {
   });
 });
 
-/** Chromium 151 以降と Firefox 153 以降だけが持つ振る舞い */
 describe('対応ブラウザが足す強化（popover="hint"）', () => {
   const hint = `
 <button type="button" popovertarget="menu">メニュー</button>

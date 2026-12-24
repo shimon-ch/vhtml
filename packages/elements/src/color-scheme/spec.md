@@ -6,7 +6,7 @@
 
 ### 目的
 
-利用者がページの配色を選べる。OS の設定に従う「自動」と、それを上書きする「明」「暗」の 3 つから選ぶ。
+利用者がページの配色を選べる。OS の設定に従う「自動」と、それを上書きする「明」「暗」の 3 つから選ぶ。2 つでは足りない理由は ADR-0022 にある。
 
 ### JS なしで到達できる状態
 
@@ -24,38 +24,12 @@
 
 `<fieldset data-vhtml="color-scheme">`。参照名 `vhtml-color-scheme` は出力に残らない。テンプレートが持つ `<link rel="stylesheet">` と `<script type="module">` は資産として `<head>` へ集約されるため（ADR-0013）、出力の根要素とはみなされず、`data-vhtml` も参照タグの属性の透過も受けない。CSS や開発者ツールでは `fieldset[data-vhtml="color-scheme"]` を足がかりにする。
 
-## 2 状態ではなく 3 状態にする理由
-
-ADR-0014 は「基礎は `<input type="checkbox" switch>` と `:root:has(:checked)`」と書いているが、実装は 3 状態のラジオグループにした。
-
-チェックボックスは 2 状態しか表せない。`:root` の既定が `color-scheme: light dark`（OS に従う）なので、2 状態で表せるのは「OS に従う」と「暗」の組か、「OS に従う」と「明」の組のどちらかに限られる。前者では OS を暗い設定にしている利用者が明を選べず、後者では明るい設定の利用者が暗を選べない。どちらも「利用者がページの配色を選べる」という目的を半分しか果たさない。
-
-「自動 / 明 / 暗」は排他の 3 択であり、それを表すネイティブの部品はラジオグループである。Switch 属性の見た目を取るために目的を削るのは、判断の三軸の順序が逆になる。
-
 ## テンプレート
 
-```html
-<link rel="stylesheet" href="./index.css" />
-<script type="module" src="./index.js"></script>
-<fieldset>
-  <legend><slot name="legend">配色</slot></legend>
-  <label>
-    <input type="radio" name="vhtml-color-scheme" value="system" checked />
-    <slot name="system">自動</slot>
-  </label>
-  <label>
-    <input type="radio" name="vhtml-color-scheme" value="light" />
-    <slot name="light">明</slot>
-  </label>
-  <label>
-    <input type="radio" name="vhtml-color-scheme" value="dark" />
-    <slot name="dark">暗</slot>
-  </label>
-</fieldset>
-```
+中身は [index.html](./index.html)。
 
 - 文言は `legend`、`system`、`light`、`dark` の 4 つの名前付き差し込みで入れ替えられる。差し込みがなければ既定の日本語が残る（ADR-0011）
-- `<input>` を `<label>` の中に入れているので `for` と `id` が要らない。1 ページに 2 つ以上置かれても `id` が衝突しない
+- `<input>` を `<label>` の中に入れているので `for` と `id` が要らない
 - テンプレートが式で使う属性はないので、参照タグの属性はすべて `<fieldset>` へ透過する（ADR-0010）。`id`、`aria-*` などをそのまま書ける
 
 ### `name` を固定にしている理由と、その帰結
@@ -68,17 +42,7 @@ ADR-0014 は「基礎は `<input type="checkbox" switch>` と `:root:has(:checke
 
 ## 固有 CSS
 
-```css
-@layer components {
-  :root:has(input[name="vhtml-color-scheme"][value="light"]:checked) {
-    color-scheme: light;
-  }
-
-  :root:has(input[name="vhtml-color-scheme"][value="dark"]:checked) {
-    color-scheme: dark;
-  }
-}
-```
+中身は [index.css](./index.css)。「明」か「暗」が選ばれている間だけ、`:root` の `color-scheme` を上書きする。
 
 `value="system"` に規則がないのは、`tokens.css` の `:root { color-scheme: light dark }` がそのまま既定として残るため。切り替えで書き換えるのは `color-scheme` の 1 プロパティだけで、色そのものには触れない。消費側が `site` 層でトークンを上書きしていても、`light-dark()` の中身が入れ替わるだけなので上書きは保たれる。
 

@@ -1,6 +1,6 @@
 # @shimon-ch/vhtml-elements
 
-ネイティブ優先の HTML 部品。[`@shimon-ch/vhtml-vite`](https://www.npmjs.com/package/@shimon-ch/vhtml-vite) がビルド時に展開する。見た目は [`@shimon-ch/vhtml-css`](https://www.npmjs.com/package/@shimon-ch/vhtml-css) が持つ。
+ネイティブ優先のコンポーネント。[`@shimon-ch/vhtml-vite`](https://www.npmjs.com/package/@shimon-ch/vhtml-vite) がビルド時に展開する。見た目は [`@shimon-ch/vhtml-css`](https://www.npmjs.com/package/@shimon-ch/vhtml-css) が持つ。
 
 ## 入れる
 
@@ -24,7 +24,7 @@ const elements = path.join(
 );
 
 export default defineConfig({
-  // 先頭優先。同じ名前の部品を src/components に置けば、そちらが勝つ
+  // 先頭優先。同じ名前のコンポーネントを src/components に置けば、そちらが勝つ
   plugins: [vhtml({ roots: ["src/components", elements] })],
 });
 ```
@@ -44,7 +44,7 @@ CSS をサイトのスタイルシートで読み込み、そのスタイルシ�
 </vhtml-accordion>
 ```
 
-## 部品
+## コンポーネント
 
 | 参照名 | 中身 | JS |
 |---|---|---|
@@ -53,7 +53,7 @@ CSS をサイトのスタイルシートで読み込み、そのスタイルシ�
 | `<vhtml-popover>` | `popover` 属性の重ね表示 | なし |
 | `<vhtml-color-scheme>` | 配色を「自動 / 明 / 暗」から選ぶラジオグループ | 選択の保存だけ |
 
-引数、差し込み口、対応ブラウザ、使う側が守ることは、各部品の `src/<名前>/spec.md` に書いてある（[GitHub で読む](https://github.com/shimon-ch/vhtml/tree/main/packages/elements/src)）。動く見本は[見本サイト](https://shimon-ch.github.io/vhtml/)にある。
+引数、差し込み口、対応ブラウザ、使う側が守ることは、それぞれの `src/<名前>/spec.md` に書いてある（[GitHub で読む](https://github.com/shimon-ch/vhtml/tree/main/packages/elements/src)）。動く見本は[見本サイト](https://shimon-ch.github.io/vhtml/)にある。
 
 ## ライセンス
 

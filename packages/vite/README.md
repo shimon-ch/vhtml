@@ -1,6 +1,6 @@
 # @shimon-ch/vhtml-vite
 
-HTML の部品をビルド時に展開する Vite プラグイン。ブラウザには展開済みの HTML だけが渡る。記法は `<slot>`、`<template>`、`<link>` など、HTML が既に持つ語彙を借りる。
+HTML のコンポーネントをビルド時に展開する Vite プラグイン。ブラウザには展開済みの HTML だけが渡る。記法は `<slot>`、`<template>`、`<link>` など、HTML が既に持つ語彙を借りる。
 
 行うのは展開と集約だけ。クライアントで動く JS は足さない。
 
@@ -24,7 +24,7 @@ export default defineConfig({
 });
 ```
 
-部品を `src/components/card.html`（または `src/components/card/index.html`）に書く。
+コンポーネントを `src/components/card.html`（または `src/components/card/index.html`）に書く。
 
 ```html
 <article>
@@ -51,20 +51,20 @@ export default defineConfig({
 </article>
 ```
 
-既製の部品は [`@shimon-ch/vhtml-elements`](https://www.npmjs.com/package/@shimon-ch/vhtml-elements) にある。
+既製のコンポーネントは [`@shimon-ch/vhtml-elements`](https://www.npmjs.com/package/@shimon-ch/vhtml-elements) にある。
 
 ## 設定
 
 | 名前 | 型 | 内容 |
 |---|---|---|
-| `roots` | `string[]` | 部品の探索先。先頭優先。相対パスは Vite の root 基準 |
+| `roots` | `string[]` | コンポーネントの探索先。先頭優先。相対パスは Vite の root 基準 |
 | `data` | `Record<string, unknown>` | ページとレイアウトの式から見えるデータ。省略できる |
 
 ## 記法
 
 | 書き方 | 働き |
 |---|---|
-| `<vhtml-名前>` | 部品に置き換わる。部品の式が使わない属性は、出力の根要素へ移る |
+| `<vhtml-名前>` | コンポーネントに置き換わる。中の式が使わない属性は、出力の根要素へ移る |
 | `<slot>`、`<slot name="…">` | 子要素の差し込み先。中身は差し込みがないときの既定 |
 | `{{ title }}` | 値の展開。常に HTML エスケープする |
 | `<template if="…">` | 条件が真のときだけ中身を出す |
@@ -74,8 +74,8 @@ export default defineConfig({
 
 - 式に書けるのは、プロパティ参照、`==`、`!=`、`!`、`&&`、`||` とリテラルだけ。関数呼び出しと算術は書けない
 - `each` と `html` は、同じ `<template>` には書けない。項目ごとに HTML を差し込むときは、入れ子にする
-- 部品の中から見えるのは、その部品に渡した属性だけ。ページのデータは属性で渡す
-- 部品に書いた `<link rel="stylesheet">` と `<script type="module">` は `<head>` へ移し、同じものは 1 つにまとめる。相対 URL は部品のファイルの位置を基準に解決する
+- コンポーネントの中から見えるのは、それに渡した属性だけ。ページのデータは属性で渡す
+- コンポーネントに書いた `<link rel="stylesheet">` と `<script type="module">` は `<head>` へ移し、同じものは 1 つにまとめる。相対 URL は、それを書いたファイルの位置を基準に解決する
 
 細目は[決定記録](https://github.com/shimon-ch/vhtml/tree/main/docs/decisions)にある。
 

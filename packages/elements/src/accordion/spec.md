@@ -24,12 +24,7 @@
 
 ## テンプレート
 
-```html
-<details>
-  <summary><slot name="summary"></slot></summary>
-  <slot></slot>
-</details>
-```
+中身は [index.html](./index.html)。
 
 - `slot="summary"` の要素が `<summary>` の中へ移る
 - それ以外の子要素が `<details>` の直下、`<summary>` の後ろへ移る

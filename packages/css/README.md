@@ -53,17 +53,7 @@ npm install @shimon-ch/vhtml-css
 
 ## トークン
 
-| 名前 | 既定値 |
-|---|---|
-| `--vhtml-bg` | `light-dark(#ffffff, #121212)` |
-| `--vhtml-fg` | `light-dark(#1a1a1a, #e6e6e6)` |
-| `--vhtml-accent` | `light-dark(#0b57d0, #8ab4f8)` |
-| `--vhtml-border` | `light-dark(#c8c8c8, #444444)` |
-| `--vhtml-space` | `0.5rem`。倍数は `calc()` で使う側が導く |
-| `--vhtml-radius` | `0.25rem` |
-| `--vhtml-font` | `system-ui, sans-serif` |
-| `--vhtml-font-size` | `1rem` |
-| `--vhtml-line-height` | `1.6` |
+色、余白、角の丸み、文字は、`--vhtml-` で始まるカスタムプロパティで決めている。名前と既定値は [tokens.css](https://github.com/shimon-ch/vhtml/blob/main/packages/css/src/tokens.css) にある。余白は `--vhtml-space` の 1 つだけで、倍数は使う側が `calc()` で導く。
 
 ## 対応ブラウザ
 
