@@ -563,7 +563,7 @@ test("レイアウトに書いた式のエラーは、レイアウトのパス�
     ['<template each="i of title"></template>', "each の対象が配列でない"],
   ];
   for (const [body, message] of cases) {
-    const base = lines(
+    const layout = lines(
       "<!doctype html>",
       "<html>",
       "<head></head>",
@@ -575,7 +575,7 @@ test("レイアウトに書いた式のエラーは、レイアウトのパス�
     );
     const result = page(plainPage, {
       data: { items: [1], title: "t" },
-      resolveLayout: layouts({ "base.html": base }),
+      resolveLayout: layouts({ "base.html": layout }),
     });
     await expect(result).rejects.toBeInstanceOf(TemplateError);
     await expect(result).rejects.toThrow(`layouts/base.html:5: ${message}`);
@@ -583,7 +583,7 @@ test("レイアウトに書いた式のエラーは、レイアウトのパス�
 });
 
 test("レイアウトに書いた解決できない参照は、レイアウトのパスと行で報告する", async () => {
-  const base = lines(
+  const layout = lines(
     "<!doctype html>",
     "<html>",
     "<head></head>",
@@ -595,7 +595,7 @@ test("レイアウトに書いた解決できない参照は、レイアウト�
     "</body>",
     "</html>",
   );
-  const result = page(plainPage, { resolveLayout: layouts({ "base.html": base }) });
+  const result = page(plainPage, { resolveLayout: layouts({ "base.html": layout }) });
   await expect(result).rejects.toBeInstanceOf(TemplateError);
   await expect(result).rejects.toThrow(
     "layouts/base.html:7: <vhtml-nope> のテンプレートが見つからない",
@@ -629,7 +629,7 @@ test("多段のレイアウトの中間のレイアウトに書いたエラー�
 });
 
 test("レイアウトへ合流したページの式と参照のエラーは、ページのパスと行で報告する", async () => {
-  const base = lines(
+  const layout = lines(
     "<!doctype html>",
     "<html>",
     "<head></head>",
@@ -640,10 +640,11 @@ test("レイアウトへ合流したページの式と参照のエラーは、�
     "</body>",
     "</html>",
   );
-  for (const [body, message] of [
+  const cases: Array<[body: string, message: string]> = [
     ["<p>{{ a + b }}</p>", "許可しない記号「+」"],
     ["<vhtml-nope></vhtml-nope>", "<vhtml-nope> のテンプレートが見つからない"],
-  ]) {
+  ];
+  for (const [body, message] of cases) {
     const result = page(
       lines(
         "<!doctype html>",
@@ -654,7 +655,7 @@ test("レイアウトへ合流したページの式と参照のエラーは、�
         "</body>",
         "</html>",
       ),
-      { resolveLayout: layouts({ "base.html": base }) },
+      { resolveLayout: layouts({ "base.html": layout }) },
     );
     await expect(result).rejects.toBeInstanceOf(TemplateError);
     await expect(result).rejects.toThrow(`page.html:5: ${message}`);
@@ -662,21 +663,22 @@ test("レイアウトへ合流したページの式と参照のエラーは、�
 });
 
 test("レイアウトから参照したテンプレートに書いたエラーは、テンプレートのパスと行で報告する", async () => {
-  const base =
+  const layout =
     "<!doctype html><html><head></head><body><vhtml-x></vhtml-x><slot></slot></body></html>";
-  for (const [template, expected] of [
+  const cases: Array<[template: string, message: string]> = [
     ["<p>\n{{ a + b }}</p>", "templates/x.html:2: 許可しない記号「+」"],
     [
       "<p>\n\n<vhtml-nope></vhtml-nope></p>",
       "templates/x.html:3: <vhtml-nope> のテンプレートが見つからない",
     ],
-  ]) {
+  ];
+  for (const [template, message] of cases) {
     const result = page(plainPage, {
-      resolveLayout: layouts({ "base.html": base }),
+      resolveLayout: layouts({ "base.html": layout }),
       resolve: templates({ x: template }),
     });
     await expect(result).rejects.toBeInstanceOf(TemplateError);
-    await expect(result).rejects.toThrow(expected);
+    await expect(result).rejects.toThrow(message);
   }
 });
 

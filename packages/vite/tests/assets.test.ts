@@ -615,10 +615,12 @@ test("resolveAsset が TemplateError を投げたら、パスと行を重ねず�
   await expect(result).rejects.toThrow(/^styles\/x\.css:3: x\.css が壊れている$/);
 });
 
+/** 素の `<template>` の中の `<template html>` に、`href` の資産を書いた断片。 */
+const inner = (href: string): string =>
+  `<div><template><template html="x"><link rel="stylesheet" href="${href}"></template></template></div>`;
+
 test("素の <template> の中の <template html> は描画されず中身が残るので、その中身の資産も解決する", async () => {
   const { calls, resolveAsset } = assetResolver();
-  const inner = (href: string): string =>
-    `<div><template><template html="x"><link rel="stylesheet" href="${href}"></template></template></div>`;
   const result = await page(doc("<title>t</title>", "<vhtml-a></vhtml-a>"), {
     resolve: templates({ a: inner("./inner.css") }),
     resolveAsset,

@@ -33,6 +33,8 @@ export function vhtml(options: VhtmlOptions): Plugin {
     name: "vhtml",
     configResolved(resolved) {
       config = resolved;
+      // 代わりとされる `createIdResolver` は、ビルドの `transformIndexHtml` から得られない環境を引数に求める（ADR-0034）
+      // oxlint-disable-next-line typescript/no-deprecated
       resolvePackage = resolved.createResolver();
     },
     hotUpdate({ file }) {

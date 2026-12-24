@@ -144,9 +144,6 @@ export function evaluate(expr: Expr, scope: Scope): unknown {
   }
 }
 
-/** 値の JSON。`undefined` や関数のように、JSON で表せない値なら `undefined`。 */
-const toJson = (value: unknown): string | undefined => JSON.stringify(value);
-
 /** 値を、出力する文字列にする。`null` と `undefined` は空文字、オブジェクトは JSON になる。 */
 export function stringify(value: unknown): string {
   switch (typeof value) {
@@ -157,6 +154,7 @@ export function stringify(value: unknown): string {
     case "boolean":
       return String(value);
     default:
-      return value === null ? "" : (toJson(value) ?? "");
+      // 関数のように JSON で表せない値では、型定義と違って `undefined` が返る
+      return value === null ? "" : JSON.stringify(value) || "";
   }
 }

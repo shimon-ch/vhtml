@@ -33,8 +33,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "vp test",
-    "check": "vp check"
+    "test": "vp test"
   },
   "dependencies": {
     "@shimon-ch/vhtml-css": "workspace:*"

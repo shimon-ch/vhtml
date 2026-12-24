@@ -3,18 +3,20 @@ import { transform, type TransformOptions, type TransformResult } from "../src/i
 
 /** テンプレート名 → HTML の表からテンプレートを解決する。 */
 export function templates(table: Record<string, string>): TransformOptions["resolve"] {
-  return (name) =>
-    Promise.resolve(
-      name in table ? { path: `templates/${name}.html`, source: table[name]! } : null,
-    );
+  return async (name) => {
+    const source = table[name];
+    return source === undefined ? null : { path: `templates/${name}.html`, source };
+  };
 }
 
 /** href → HTML の表からレイアウトを解決する。 */
 export function layouts(
   table: Record<string, string>,
 ): NonNullable<TransformOptions["resolveLayout"]> {
-  return (href) =>
-    Promise.resolve(href in table ? { path: `layouts/${href}`, source: table[href]! } : null);
+  return async (href) => {
+    const source = table[href];
+    return source === undefined ? null : { path: `layouts/${href}`, source };
+  };
 }
 
 /**

@@ -103,8 +103,11 @@ describe("APG（Disclosure / Accordion のキーボード操作）", () => {
 describe("連結の見た目（base.css）", () => {
   test("summary の中の見出しは、開閉の印と同じ行に並ぶ", async () => {
     render(await expand(faq));
-    const summary = summaryOf(items()[0]!);
-    const heading = summary.querySelector("h3")!;
+    const [first] = items();
+    if (!first) throw new Error("details がない");
+    const summary = summaryOf(first);
+    const heading = summary.querySelector("h3");
+    if (!heading) throw new Error("見出しがない");
     const style = getComputedStyle(summary);
     const content =
       summary.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);

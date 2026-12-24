@@ -50,6 +50,13 @@ function parseAt(node: Node, expression: string, lineOffset = 0): Expr {
   );
 }
 
+/** `text` の `{{ }}` に書かれた式。 */
+function expressionsInText(node: Node, text: string): Expr[] {
+  return segmentsOf(text).flatMap((segment) =>
+    segment.kind === "text" ? [] : parseAt(node, segment.expression, segment.lineOffset),
+  );
+}
+
 /** `text` の `{{ }}` を評価し、外の文字と評価した値を、書かれた順に並べる。 */
 function valuesIn(node: Node, text: string, scope: Scope): unknown[] {
   return segmentsOf(text).map((segment) =>
@@ -112,10 +119,6 @@ export function render(root: ParentNode, scope: Scope): void {
 
 /** `render` が評価しうる式。偽の `if` の中など、評価されない分岐のものも含む。 */
 function expressionsIn(root: ParentNode): Expr[] {
-  const inText = (node: Node, text: string): Expr[] =>
-    segmentsOf(text).flatMap((segment) =>
-      segment.kind === "text" ? [] : parseAt(node, segment.expression, segment.lineOffset),
-    );
   return root.childNodes.flatMap((node) => {
     const directive = directiveOf(node);
     if (directive !== undefined) {
@@ -126,10 +129,10 @@ function expressionsIn(root: ParentNode): Expr[] {
         ...expressionsIn(template.content),
       ];
     }
-    if (isText(node)) return inText(node, node.value);
+    if (isText(node)) return expressionsInText(node, node.value);
     if (!isElement(node)) return [];
     return [
-      ...node.attrs.flatMap((attr) => inText(node, attr.value)),
+      ...node.attrs.flatMap((attr) => expressionsInText(node, attr.value)),
       ...(rendersChildren(node) ? expressionsIn(node) : []),
     ];
   });

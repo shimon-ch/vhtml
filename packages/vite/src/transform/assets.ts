@@ -66,8 +66,8 @@ function reasonOf(thrown: unknown): string {
     if (typeof thrown.message === "string") return thrown.message;
   }
   try {
-    const json: string | undefined = JSON.stringify(thrown);
-    return json ?? String(thrown);
+    // JSON で表せない値では、型定義と違って `undefined` が返る
+    return JSON.stringify(thrown) || String(thrown);
   } catch {
     return String(thrown);
   }

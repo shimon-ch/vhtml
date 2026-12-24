@@ -35,6 +35,4 @@ export default defineConfig({
     // Lighthouse CI の静的サーバーが Pages と同じ URL で開けるようにするため
     outDir: path.join("dist", base),
   },
-  lint: {},
-  fmt: {},
 });

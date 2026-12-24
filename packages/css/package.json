@@ -30,8 +30,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "vp test",
-    "check": "vp check"
+    "test": "vp test"
   },
   "devDependencies": {
     "vite": "catalog:",

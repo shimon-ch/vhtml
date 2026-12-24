@@ -66,7 +66,7 @@ const assetSizes: BrowserCommand<[component: string], AssetSize[]> = async (_ctx
     const content = await readFile(path.join(dir, entry.name));
     sizes.push({ file: entry.name, bytes: await minified(entry.name, content) });
   }
-  return sizes.sort((a, b) => a.file.localeCompare(b.file));
+  return sizes.toSorted((a, b) => a.file.localeCompare(b.file));
 };
 
 /** `vite.config.ts` の `test.browser.commands` に渡す一覧。 */

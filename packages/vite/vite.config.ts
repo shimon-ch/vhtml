@@ -5,8 +5,6 @@ export default defineConfig({
     dts: { generator: "oxc" },
     exports: { devExports: true },
   },
-  lint: {},
-  fmt: {},
   test: {
     include: ["tests/**/*.test.ts"],
   },
