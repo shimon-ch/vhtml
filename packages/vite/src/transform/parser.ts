@@ -80,11 +80,13 @@ function tokenize(source: string): Token[] {
 
 class Parser {
   private pos = 0;
+  private readonly tokens: Token[];
+  private readonly source: string;
 
-  constructor(
-    private readonly tokens: Token[],
-    private readonly source: string,
-  ) {}
+  constructor(tokens: Token[], source: string) {
+    this.tokens = tokens;
+    this.source = source;
+  }
 
   parse(): Expr {
     const expr = this.parseOr();

@@ -58,7 +58,7 @@ HTML と CSS がすでに持つ力で UI を作り、何度も使えるように
 | 見本サイトをビルドする | `vp -C apps/site build` |
 | 開発サーバーを動かす | `vp run dev` |
 
-- elements のテストと見本サイトは、`packages/vite` をビルドした `dist` を読む。`packages/vite/src` を変えたら `vp -C packages/vite pack` を先に行う
+- リポジトリの中では、elements のテストも見本サイトも `packages/vite/src` を直接読む。先にビルドしておくものはない（ADR-0040）
 - コンポーネントのテストは実ブラウザで動かし、`jsdom` などの模擬環境は使わない（ADR-0009）。純粋な関数と CSS のテストは Node.js で動かす（ADR-0020）。ブラウザは `vp exec --filter @shimon-ch/vhtml-elements playwright install chromium` で入る
 - 足したテストは、直す前のコードで落ちることを確かめる
 - 振る舞いを変えないつもりの変更では、見本サイトのビルドの出力を変更の前後で比べる。違いが出たら、その理由を PR に書く

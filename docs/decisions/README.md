@@ -44,3 +44,4 @@
 | [0037](./0037-ci-setup-vp.md) | CI は setup-vp で Vite+ を用意し、pnpm を直接使わない（0007 を補う） |
 | [0038](./0038-publish-to-npm.md) | npm に 0.1.0 を公開し、以後は Trusted Publishing で出す（0027 を置換） |
 | [0039](./0039-agents-md.md) | 変更の手順と約束は AGENTS.md に 1 つだけ書く（0018 を補う） |
+| [0040](./0040-run-from-source.md) | リポジトリの中では TypeScript のソースを直接読み、npm に出す包みだけがビルドした出力を指す（0020 を補う） |

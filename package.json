@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp -C packages/vite pack && vp check && vp run -r test && vp run -r build",
+    "ready": "vp check && vp run -r test && vp run -r build",
     "dev": "vp run site#dev"
   },
   "devDependencies": {

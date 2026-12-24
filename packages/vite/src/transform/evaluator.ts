@@ -5,18 +5,21 @@ import type { Expr } from "./parser.ts";
  * 親をたどっても名前が見つからなければ `undefined` になる。
  */
 export class Scope {
-  constructor(
-    private readonly vars: Record<string, unknown>,
-    private readonly parent?: Scope,
-  ) {}
+  readonly #vars: Record<string, unknown>;
+  readonly #parent: Scope | undefined;
+
+  constructor(vars: Record<string, unknown>, parent?: Scope) {
+    this.#vars = vars;
+    this.#parent = parent;
+  }
 
   child(vars: Record<string, unknown>): Scope {
     return new Scope(vars, this);
   }
 
   lookup(name: string): unknown {
-    if (Object.hasOwn(this.vars, name)) return this.vars[name];
-    return this.parent?.lookup(name);
+    if (Object.hasOwn(this.#vars, name)) return this.#vars[name];
+    return this.#parent?.lookup(name);
   }
 }
 
