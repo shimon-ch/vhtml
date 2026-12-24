@@ -1,15 +1,16 @@
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   build,
   createLogger,
+  createServer,
   resolveConfig,
   type IndexHtmlTransformContext,
   type MinimalPluginContextWithoutEnvironment,
   type Plugin,
 } from "vite";
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { vhtml, TemplateError } from "../src/index.ts";
 
 /** `tempDir` で作ったディレクトリ。各テストの後に消す。 */
@@ -388,6 +389,15 @@ test("Vite の解決器が解決できない理由を投げたら、その理由
   );
 });
 
+test("資産のファイルを調べられなければ、見つからないことにせず、その理由を添えて TemplateError になる", async () => {
+  const root = await fixtureWith("loop", '<link rel="stylesheet" href="./loop.css"><div>l</div>');
+  const loop = path.join(root, "site/components/loop/loop.css");
+  await symlink(loop, loop);
+  const result = transformIn(root, "loop");
+  await expect(result).rejects.toBeInstanceOf(TemplateError);
+  await expect(result).rejects.toThrow("資産 ./loop.css を解決できない: ELOOP");
+});
+
 test("Vite の別名（resolve.alias）の指定子は、別名の先の実在するファイルに解決される", async () => {
   const root = await fixtureWith(
     "aliased",
@@ -491,4 +501,31 @@ test("ビルドでは、root の中と外のテンプレートの資産 5 種が
       expect(html).toContain(`"/${fileContaining(files, `${name}-${marker}`)}"`);
     }
   }
+});
+
+test("開発サーバーは、読んだテンプレートが変わるとページを読み込み直させる。変換に失敗したときも、直せば読み込み直させる", async () => {
+  const dir = await tempDir();
+  const template = path.join(dir, "lib/badge.html");
+  await mkdir(path.join(dir, "site"));
+  await mkdir(path.dirname(template));
+  await writeFile(template, "<span>{{ }}</span>");
+  const server = await createServer({
+    root: path.join(dir, "site"),
+    configFile: false,
+    logLevel: "silent",
+    server: { middlewareMode: true, ws: false },
+    plugins: [vhtml({ roots: ["../lib"] })],
+  });
+  onTestFinished(() => server.close());
+  const send = vi.spyOn(server.environments.client.hot, "send");
+  const html = "<vhtml-badge></vhtml-badge>";
+
+  await expect(server.transformIndexHtml("/", html)).rejects.toThrow(`${template}:1: 式が空`);
+  await vi.waitFor(async () => {
+    await writeFile(template, "<span>ok</span>");
+    expect(send).toHaveBeenCalledWith({ type: "full-reload" });
+  });
+  expect(await server.transformIndexHtml("/", html)).toContain(
+    '<span data-vhtml="badge">ok</span>',
+  );
 });

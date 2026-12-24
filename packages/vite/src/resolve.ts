@@ -2,19 +2,31 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { TemplateSource } from "./transform/index.ts";
 
+/** ファイルがないことを表すエラーか。権限がないなどの誤りは、見つからないことにせず投げ直す。 */
+const isMissing = (error: unknown): boolean =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "ENOENT" || error.code === "ENOTDIR");
+
 async function readIfExists(file: string): Promise<TemplateSource | null> {
   try {
     return { path: file, source: await readFile(file, "utf8") };
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+    if (isMissing(error)) return null;
     throw error;
   }
 }
 
-/**
- * 探索先 `roots` を先頭から順に、`<root>/<name>.html` → `<root>/<name>/index.html` の順で探し、
- * 最初に見つかったテンプレートを返す。
- */
+async function isFile(file: string): Promise<boolean> {
+  try {
+    return (await stat(file)).isFile();
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
+}
+
+/** 探索先の先頭から順に、`<名前>.html`、`<名前>/index.html` の順でテンプレートを探す。 */
 export async function resolveTemplate(
   roots: readonly string[],
   name: string,
@@ -28,50 +40,31 @@ export async function resolveTemplate(
   return null;
 }
 
-/**
- * `<link rel="layout" href>` を解決する。`href` が `/` で始まれば Vite の root 基準、
- * それ以外は参照元ファイル `fromPath` のディレクトリ基準。
- */
+/** `<link rel="layout">` の `href` を解決する。`/` で始まれば Vite の root、それ以外は書いたファイルの位置を基準にする。 */
 export function resolveLayoutFile(
-  projectRoot: string,
+  root: string,
   fromPath: string,
   href: string,
 ): Promise<TemplateSource | null> {
-  const file = href.startsWith("/")
-    ? path.join(projectRoot, href)
-    : path.resolve(path.dirname(fromPath), href);
-  return readIfExists(file);
+  return readIfExists(
+    href.startsWith("/") ? path.join(root, href) : path.resolve(path.dirname(fromPath), href),
+  );
 }
 
-async function isFile(file: string): Promise<boolean> {
-  try {
-    return (await stat(file)).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * パッケージ名の指定子 `id` を、ファイル `importer` から見て解決し、解決先のパスを返す。見つからなければ `undefined`。
- * 解決できない理由が分かるとき（`exports` にないサブパスなど）は、その理由を文言に持つ例外を投げる。
- * プラグインは Vite の解決器（`config.createResolver()`）を渡す。
- */
+/** ファイルの位置 `importer` から、パッケージ名などの指定子を解決する関数。Vite の解決器を渡す。 */
 export type ResolvePackage = (id: string, importer: string) => Promise<string | undefined>;
 
 /**
- * テンプレートやレイアウトに書かれた資産の指定子を、そのファイル `fromPath` の位置を基準に実ファイルへ解決し、絶対パスを返す（ADR-0034）。
- * `specifier` はパスの部分だけで、`?` と `#` から後ろを含まない。`transform` が外して渡し、URL に付け直す。
- * `./` `../` で始まる相対パスはファイルシステムで、それ以外（`@scope/pkg/path`、`pkg/path`、`#` で始まるサブパス、Vite の別名）は
- * `resolvePackage` で探す。解決先が実在するファイルでなければ null。`resolvePackage` が投げた例外はそのまま投げる。
+ * 資産の指定子を、それを書いたファイルの位置から解決し、実在するファイルの絶対パスを返す（ADR-0034）。
+ * `./` と `../` で始まるものはファイルシステムで、パッケージ名、`#` で始まるサブパス、Vite の別名は `resolvePackage` で探す。
  */
 export async function resolveAssetFile(
   fromPath: string,
   specifier: string,
   resolvePackage: ResolvePackage,
 ): Promise<string | null> {
-  const file =
-    specifier.startsWith("./") || specifier.startsWith("../")
-      ? path.resolve(path.dirname(fromPath), specifier)
-      : await resolvePackage(specifier, fromPath);
+  const file = /^\.\.?\//.test(specifier)
+    ? path.resolve(path.dirname(fromPath), specifier)
+    : await resolvePackage(specifier, fromPath);
   return file !== undefined && path.isAbsolute(file) && (await isFile(file)) ? file : null;
 }
