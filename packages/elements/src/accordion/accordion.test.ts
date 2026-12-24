@@ -101,6 +101,16 @@ describe("APG（Disclosure / Accordion のキーボード操作）", () => {
 });
 
 describe("連結の見た目（base.css）", () => {
+  test("summary の中の見出しは、開閉の印と同じ行に並ぶ", async () => {
+    render(await expand(faq));
+    const summary = summaryOf(items()[0]!);
+    const heading = summary.querySelector("h3")!;
+    const style = getComputedStyle(summary);
+    const content =
+      summary.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    expect(content).toBeLessThan(heading.getBoundingClientRect().height * 2);
+  });
+
   test("同じ name の項目は枠線を 1px 重ね、境界が 1 本の線になる", async () => {
     render(await expand(faq));
     const [first, second] = items();
