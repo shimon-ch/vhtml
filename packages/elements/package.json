@@ -40,7 +40,6 @@
   },
   "devDependencies": {
     "@shimon-ch/vhtml-vite": "workspace:*",
-    "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "lightningcss": "catalog:",
     "playwright": "catalog:",
