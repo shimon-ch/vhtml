@@ -21,9 +21,9 @@ Invoker Commands に対応したブラウザでは、目的のすべて。利用
 - 閉じたときに、開いたボタンへフォーカスを戻すこと
 - ダイアログであることと、モーダルであることの支援技術への伝達
 
-`@shimon-ch/vhtml-css` の `base.css` は `dialog:modal` と `dialog::backdrop` に `overscroll-behavior: contain` を当て、モーダルの間、ダイアログの上でも背景の上でもホイール操作が背後のページのスクロールへ連鎖しないようにしている。`overscroll-behavior` はスクロールコンテナにしか効かないので、`::backdrop` には `overflow: hidden` も当てて、スクロールコンテナにしている。
+モーダルの間、背後のページのスクロールは `@shimon-ch/vhtml-css` の `base.css` が止める。ダイアログを端まで動かしても、背景の上でホイールを回しても、背後へは伝わらない。
 
-Invoker Commands に対応していないブラウザ（Chrome 134 以前、Firefox 143 以前、Safari 26.1 以前）では、開くボタンを押しても何も起きず、内容に到達できない。このコンポーネントは JS を持たないので、これを補わない。
+Invoker Commands に対応していないブラウザ（下の「対応ブラウザ」）では、開くボタンを押しても何も起きず、内容に到達できない。このコンポーネントは JS を持たないので、これを補わない。
 
 ### JS が足す強化
 
@@ -31,7 +31,7 @@ Invoker Commands に対応していないブラウザ（Chrome 134 以前、Fire
 
 対応ブラウザだけが足す強化:
 
-- 参照タグに `closedby="any"` を書くと `<dialog>` へ透過し、ダイアログの外側（`::backdrop`）を押しても閉じるようになる。`closedby` は Chrome 134 と Firefox 141 から対応し、Safari は対応していない。対応していないブラウザでは属性が無視されるだけで、Esc、戻る操作、閉じるボタンでは変わらず閉じる（段階的強化）。テンプレートは `closedby` を書かないので、既定は `showModal()` の既定と同じく、Esc と戻る操作で閉じ、外側の押下では閉じない
+- 参照タグに `closedby="any"` を書くと `<dialog>` へ透過し、ダイアログの外側（`::backdrop`）を押しても閉じるようになる。対応していないブラウザでは属性が無視されるだけで、Esc、戻る操作、閉じるボタンでは変わらず閉じる（段階的強化）。テンプレートは `closedby` を書かないので、既定は `showModal()` の既定と同じく、Esc と戻る操作で閉じ、外側の押下では閉じない
 - `base.css` が `dialog` と `::backdrop` に不透明度、位置、背景色の遷移を当てており、開閉がアニメーションになる。未対応ブラウザでは即時に開閉するだけで、目的に差はない。`prefers-reduced-motion: reduce` では遷移を切る
 
 ### 出力の根要素
@@ -40,15 +40,7 @@ Invoker Commands に対応していないブラウザ（Chrome 134 以前、Fire
 
 ## テンプレート
 
-```html
-<dialog id="{{ id }}" aria-labelledby="{{ id }}-title">
-  <h2 id="{{ id }}-title"><slot name="title"></slot></h2>
-  <slot></slot>
-  <button type="button" commandfor="{{ id }}" command="close">
-    <slot name="close">閉じる</slot>
-  </button>
-</dialog>
-```
+中身は [index.html](./index.html)。
 
 - `id` は必須の引数。テンプレートは `{{ id }}` を `<dialog>` の `id`、題の `<h2>` の `id`（`{{ id }}-title`）、`aria-labelledby`、閉じるボタンの `commandfor` に使う。式で使った引数は透過しない（ADR-0010）ので、`<dialog>` の `id` はテンプレート自身が書いている
 - `id` を書き忘れても展開は失敗しない。値が `{{ id }}` だけの属性は、`id` がないと属性ごと出力されない（ADR-0029）。そのため `<dialog>` の `id` と閉じるボタンの `commandfor` が付かず、値に他の文字が混ざる `aria-labelledby` と題の `id` は `-title` になる。開くボタンからも閉じるボタンからも `<dialog>` を指せず、`id` のない dialog が 2 つあると `-title` が重複する
@@ -122,30 +114,19 @@ APG の Dialog (Modal) パターンの要件のうち、ネイティブのモー
 - `aria-labelledby` が題の `<h2>` を指し、題がダイアログの名前になる。APG はダイアログに名前を求めており、テンプレートがこの結び付きを持つ
 - `aria-describedby` は APG でも任意。要るときは参照タグに書けば `<dialog>` へ透過する
 
-APG と異なる点が 1 つある。APG は、最後の要素で Tab を押すと最初の要素へ、最初の要素で Shift+Tab を押すと最後の要素へ回り込むことを求める。Chromium 156 のネイティブのモーダルでは、端の要素から先へ進むとフォーカスがいったん文書の外へ出て、次の Tab（Shift+Tab）でダイアログの反対の端へ戻る（下の「テストしたブラウザと対応状況」）。ダイアログの外のページ要素へ移らない点は満たしている。フォーカスの閉じ込めを JS で書き足すことはしない。
+APG と異なる点が 1 つある。APG は、最後の要素で Tab を押すと最初の要素へ、最初の要素で Shift+Tab を押すと最後の要素へ回り込むことを求める。Chromium のネイティブのモーダルでは、端の要素から先へ進むとフォーカスがいったん文書の外へ出て、次の Tab（Shift+Tab）でダイアログの反対の端へ戻る。ダイアログの外のページ要素へ移らない点は満たしている。フォーカスの閉じ込めを JS で書き足すことはしない。
 
-## テストしたブラウザと対応状況
+## 対応ブラウザ
 
-テストは Playwright の Chromium 156 だけで行う（ADR-0009）。`dialog.test.ts` が Chromium で確かめていること:
+テストは Playwright の Chromium だけで行う（ADR-0009）。他のブラウザで動くかは、次の対応状況から判断していて、動かして確かめてはいない。
 
-- `command="show-modal"` のボタンを押すと開き、`:modal` に一致する。閉じるボタンと Esc で閉じる
-- キーボードで開くと、本文の最初のリンクへフォーカスが移る
-- 開いている間、Tab と Shift+Tab を 6 回ずつ押しても、文書の中でフォーカスが当たるのはダイアログの中の要素だけで、端から反対の端へ戻る。端から先へ進んだとき、テストの環境では vitest の親の文書へフォーカスが出る。最上位の文書でどこへ出るか（ブラウザの UI など）は確かめていない
-- Esc でも閉じるボタンでも、閉じると開いたボタンへフォーカスが戻る
-- vitest の `page.getByRole("dialog", { name: "お知らせ" })` が展開した `<dialog>` を指す。これは DOM から役割と名前を計算するもので、ブラウザが支援技術へ渡す情報そのものではない
-- 展開結果の描画で累積レイアウトシフトが 0
+| 機能 | 使う場面 | Baseline に達した日 |
+|---|---|---|
+| `<dialog>` と `showModal()` | いつも | 2022-03-14 |
+| Invoker Commands（`commandfor` と `command`） | いつも | 2025-12-12（Chrome 135、Firefox 144、Safari 26.2） |
+| `closedby` | 参照タグに書いたとき | 2026-12-14（Chrome 134、Firefox 141、Safari 27.3） |
 
-同じ Chromium 156 で実測したが、テストには含めていないこと:
-
-- `autofocus` と `tabindex="-1"` を書いた本文の `<p>` があれば、開いたときのフォーカスはそこへ移る
-- `closedby="any"` を書くと外側の押下で閉じ、書かなければ閉じない
-- `base.css` の規則がある状態では、ダイアログの上でも背景の上でもホイール操作で背後のページがスクロールしない。`overscroll-behavior` を `auto` に戻すとどちらの上でもスクロールし、`::backdrop` の `overflow` を `visible` に戻すと背景の上でスクロールする
-
-他のブラウザはテストしていない。対応状況は次のとおり。
-
-- `<dialog>` と `showModal()` は広く利用できる
-- Invoker Commands（`commandfor` と `command`）は Baseline 2025-12-12（Chrome 135、Firefox 144、Safari 26.2）
-- `closedby` は Chrome 134 と Firefox 141 から対応し、Safari は対応していない
+日付と版は [web-features](https://github.com/web-platform-dx/web-features) による（2026-12-25 に確認）。
 
 ## 消費側が守ること
 
@@ -155,7 +136,7 @@ APG と異なる点が 1 つある。APG は、最後の要素で Tab を押す�
 - `slot="title"` には必ず題を入れる。入れなければ `<h2>` が空になり、ダイアログに名前がなくなる
 - 名前なしの差し込みには要素（`<p>` など）を入れる（理由は上の「閉じるボタンを包まない理由」）
 - 本文が長く、最初のフォーカス可能な要素へ移るとダイアログの冒頭が見えなくなる場合や、最初のフォーカス可能な要素が取り消せない操作のボタンである場合は、開いたときにフォーカスを当てたい要素に `autofocus` を書く。フォーカス可能でない要素なら `tabindex="-1"` も書く。APG の初期フォーカスの指針に従うため
-- 外側の押下でも閉じたいときだけ `closedby="any"` を書く。Safari では外側を押しても閉じないので、閉じる手段を外側の押下だけに頼らない
+- 外側の押下でも閉じたいときだけ `closedby="any"` を書く。対応していないブラウザでは外側を押しても閉じないので、閉じる手段を外側の押下だけに頼らない
 
 ## 固有資産
 

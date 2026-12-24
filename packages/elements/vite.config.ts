@@ -14,7 +14,10 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             instances: [{ browser: "chromium" }],
-            commands: { expand: (_context, html: string) => expand(html) },
+            commands: {
+              expand: (_context, html: string) => expand(html),
+              wheel: ({ page }, deltaY: number) => page.mouse.wheel(0, deltaY),
+            },
           },
         },
       },

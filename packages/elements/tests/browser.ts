@@ -4,9 +4,12 @@ import { commands } from "vite-plus/test/browser";
 import "@shimon-ch/vhtml-css/vhtml.css";
 
 declare module "vite-plus/test/browser" {
+  /** `vite.config.ts` で渡す、Node.js の側で動く処理 */
   interface BrowserCommands {
-    /** `vite.config.ts` で渡す。変換はブラウザでは動かないので、Node.js の側で動かす */
+    /** 変換はブラウザでは動かない */
     expand: (html: string) => Promise<string>;
+    /** いまのポインタの位置でホイールを回す。`userEvent.wheel` は、背景に覆われた要素の上では回せない */
+    wheel: (deltaY: number) => Promise<void>;
   }
 }
 

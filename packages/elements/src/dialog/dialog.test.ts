@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, render } from "../../tests/browser.ts";
+import { commands, page, userEvent } from "vite-plus/test/browser";
+import { layoutShiftDuring, render, settled } from "../../tests/browser.ts";
 
 /** 開くボタンは利用者が書く。ダイアログの外の要素として、後ろにもボタンを置く */
 const usage = `
@@ -45,6 +45,19 @@ describe("JS なしで到達できる状態", () => {
   });
 });
 
+test('参照タグに `closedby="any"` を書くと、外側を押しても閉じる。書かなければ閉じない', async () => {
+  await render(usage);
+  await opener.click();
+  await opener.click({ force: true });
+  await settled();
+  await expect.element(dialog).toBeVisible();
+
+  await render(usage.replace('id="notice"', 'id="notice" closedby="any"'));
+  await opener.click();
+  await opener.click({ force: true });
+  await expect.element(dialog).not.toBeVisible();
+});
+
 describe("APG（Dialog (Modal)）", () => {
   test("開くと中の最初のフォーカスできる要素へ移り、閉じると開いたボタンへ戻る", async () => {
     await render(usage);
@@ -59,6 +72,12 @@ describe("APG（Dialog (Modal)）", () => {
     await expect.element(close).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect.element(opener).toHaveFocus();
+  });
+
+  test("`autofocus` を書いた要素があれば、開いたときのフォーカスはそこへ移る", async () => {
+    await render(usage.replace("<p>", '<p tabindex="-1" autofocus>'));
+    await opener.click();
+    await expect.element(dialog.getByRole("paragraph")).toHaveFocus();
   });
 
   test.for(["Tab", "Shift+Tab"])(
@@ -84,6 +103,30 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   const title = dialog.getByRole("heading").element().getBoundingClientRect();
   const button = close.element().getBoundingClientRect();
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
+});
+
+test("開いている間は、中を端まで動かしても、背景の上でも、背後のページは動かない（base.css）", async () => {
+  await render(`
+<button type="button" commandfor="notice" command="show-modal">開く</button>
+<vhtml-dialog id="notice" style="block-size: 50vh">
+  <span slot="title">お知らせ</span>
+  <p style="block-size: 200vh">長い本文</p>
+</vhtml-dialog>
+<p style="block-size: 200vh">背後のページ</p>`);
+  /** `target` の位置でホイールを回し、ページが動いた量を返す */
+  const wheelOver = async (target: typeof opener): Promise<number> => {
+    await userEvent.hover(target, { force: true });
+    await commands.wheel(5000);
+    await settled();
+    const { scrollY } = window;
+    window.scrollTo(0, 0);
+    return scrollY;
+  };
+  expect(await wheelOver(opener)).toBeGreaterThan(0);
+  await opener.click();
+  expect(await wheelOver(dialog)).toBe(0);
+  expect(dialog.element().scrollTop).toBeGreaterThan(0);
+  expect(await wheelOver(opener)).toBe(0);
 });
 
 test("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
