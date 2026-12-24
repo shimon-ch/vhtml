@@ -16,6 +16,7 @@
 
 ## 文書
 
+- [AGENTS.md](./AGENTS.md) — このリポジトリを変更する人と AI エージェントのための、判断の原則と手順
 - [docs/design.md](./docs/design.md) — 思想の本文
 - [docs/decisions/](./docs/decisions/) — 決定記録（ADR）。1 件 1 ファイル
 - [docs/glossary.md](./docs/glossary.md) — 用語集
