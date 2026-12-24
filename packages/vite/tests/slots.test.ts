@@ -1,86 +1,62 @@
 import { expect, test } from "vite-plus/test";
-import { expand, page, templates } from "./helpers.ts";
+import { doc, expand, page, templates } from "./helpers.ts";
 
-const card =
-  '<article><header><slot name="title">untitled</slot></header><slot>empty</slot></article>';
+const card = '<article><h2><slot name="title">untitled</slot></h2><slot>empty</slot></article>';
+const cardOf = (title: string, body: string): string =>
+  `<article data-vhtml="card"><h2>${title}</h2>${body}</article>`;
 
-test("名前付き slot と名前なし slot へ子要素が移り、slot 属性は消える", async () => {
-  const html = await expand('<vhtml-card><h2 slot="title">About</h2><p>body</p></vhtml-card>', {
-    card,
-  });
-  expect(html).toBe(
-    '<article data-vhtml="card"><header><h2>About</h2></header><p>body</p></article>',
-  );
+test.for<[name: string, children: string, title: string, body: string]>([
+  [
+    "名前のあるものとないものへ移り、slot 属性は消える",
+    '<b slot="title">T</b><p>c</p>',
+    "<b>T</b>",
+    "<p>c</p>",
+  ],
+  [
+    "同じ名前のものは、書いた順に並ぶ",
+    '<b slot="title">1</b>c<b slot="title">2</b>',
+    "<b>1</b><b>2</b>",
+    "c",
+  ],
+  ["差し込みがなければ、既定の中身が残る", "", "untitled", "empty"],
+  ["空白だけなら、差し込みがないとみなす", '\n  <b slot="title">T</b>\n', "<b>T</b>", "empty"],
+  ["差し込み先のない名前のものは、捨てられる", '<i slot="nope">x</i>c', "untitled", "c"],
+])("子要素を <slot> へ差し込む: %s", async ([, children, title, body]) => {
+  expect(await expand(`<vhtml-card>${children}</vhtml-card>`, { card })).toBe(cardOf(title, body));
 });
 
-test("差し込みがなければ既定内容が残る", async () => {
-  const html = await expand("<vhtml-card></vhtml-card>", { card });
-  expect(html).toBe('<article data-vhtml="card"><header>untitled</header>empty</article>');
-});
-
-test("名前付きの差し込みだけで、名前なしが空白のみなら既定内容を残す", async () => {
-  const html = await expand('<vhtml-card>\n  <h2 slot="title">A</h2>\n</vhtml-card>', { card });
-  expect(html).toBe('<article data-vhtml="card"><header><h2>A</h2></header>empty</article>');
-});
-
-test("差し込み先のない slot 名の要素は捨てる", async () => {
-  const html = await expand('<vhtml-card><em slot="nope">x</em>text</vhtml-card>', { card });
-  expect(html).toBe('<article data-vhtml="card"><header>untitled</header>text</article>');
-});
-
-test("差し込む子要素の中の参照は消費側の文脈で先に展開される", async () => {
-  const html = await expand("<vhtml-card><vhtml-badge></vhtml-badge></vhtml-card>", {
-    card,
-    badge: "<span>new</span>",
-  });
-  expect(html).toBe(
-    '<article data-vhtml="card"><header>untitled</header><span data-vhtml="badge">new</span></article>',
-  );
-});
-
-test("slot 属性を持つ参照は展開後の根要素が名前付き slot に入る", async () => {
-  const html = await expand('<vhtml-card><vhtml-badge slot="title"></vhtml-badge></vhtml-card>', {
-    card,
-    badge: "<span>new</span>",
-  });
-  expect(html).toBe(
-    '<article data-vhtml="card"><header><span data-vhtml="badge">new</span></header>empty</article>',
-  );
-});
-
-const titled = {
-  card: '<article><h2><slot name="title"></slot></h2></article>',
-  badge: '<link rel="stylesheet" href="/badge.css"><span>b</span>',
-};
-
-test("名前付き slot へ渡した参照の資産は、根要素と同じ slot に入る。資産は slot 以外の引数を受け取らない", async () => {
+test("差し込む子要素の中の参照は、書いた側の文脈で展開される", async () => {
   const html = await expand(
-    '<vhtml-card><vhtml-badge slot="title" id="b"></vhtml-badge></vhtml-card>',
-    titled,
+    '<vhtml-card name="card"><vhtml-badge label="{{ name }}"></vhtml-badge></vhtml-card>',
+    { card: '<article title="{{ name }}"><slot></slot></article>', badge: "<i>{{ label }}</i>" },
+    { name: "page" },
   );
   expect(html).toBe(
-    '<article data-vhtml="card"><h2><link rel="stylesheet" href="/badge.css">' +
-      '<span id="b" data-vhtml="badge">b</span></h2></article>',
+    '<article title="card" data-vhtml="card"><i data-vhtml="badge">page</i></article>',
   );
 });
 
-test("名前付き slot へ渡した参照の資産は、ページでは <head> へ集約される", async () => {
-  const result = await page(
-    "<!doctype html><html><head><title>t</title></head>" +
-      '<body><vhtml-card><vhtml-badge slot="title"></vhtml-badge></vhtml-card></body></html>',
-    { resolve: templates(titled) },
-  );
-  expect(result.html).toBe(
-    '<!DOCTYPE html><html><head><title>t</title><link rel="stylesheet" href="/badge.css"></head>' +
-      '<body><article data-vhtml="card"><h2><span data-vhtml="badge">b</span></h2></article></body></html>',
-  );
+test("slot 属性を持つ参照は、根要素も資産も、その名前の <slot> に入る。ページでは、資産は <head> へ移る", async () => {
+  const table = { card, badge: '<link rel="stylesheet" href="/badge.css"><i>b</i>' };
+  const html = '<vhtml-card><vhtml-badge slot="title" id="b"></vhtml-badge></vhtml-card>';
+  const css = '<link rel="stylesheet" href="/badge.css">';
+  const badge = '<i id="b" data-vhtml="badge">b</i>';
+  expect(await expand(html, table)).toBe(cardOf(css + badge, "empty"));
+
+  const result = await page(doc("<title>t</title>", html), { resolve: templates(table) });
+  expect(result.html).toBe(doc(`<title>t</title>${css}`, cardOf(badge, "empty")));
+});
+
+test("同じ名前の <slot> が続くときは、最初の 1 つだけが受け取る", async () => {
+  const html = await expand("<vhtml-x>c</vhtml-x>", {
+    x: "<p><slot>1</slot></p><p><slot>2</slot></p>",
+  });
+  expect(html).toBe('<p data-vhtml="x">c</p><p data-vhtml="x">2</p>');
 });
 
 test("テンプレートの素の <template> の中の <slot> には差し込まない", async () => {
-  const html = await expand("<vhtml-x><p>c</p></vhtml-x>", {
-    x: '<x-card><template shadowrootmode="open"><slot></slot></template><slot></slot></x-card>',
-  });
-  expect(html).toBe(
-    '<x-card data-vhtml="x"><template shadowrootmode="open"><slot></slot></template><p>c</p></x-card>',
-  );
+  const shadow = '<template shadowrootmode="open"><slot></slot></template>';
+  expect(
+    await expand("<vhtml-x>c</vhtml-x>", { x: `<x-card>${shadow}<slot></slot></x-card>` }),
+  ).toBe(`<x-card data-vhtml="x">${shadow}c</x-card>`);
 });

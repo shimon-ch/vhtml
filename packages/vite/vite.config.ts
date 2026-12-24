@@ -7,5 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    // どのテストも、ほかのファイルと状態を共有しない
+    isolate: false,
   },
 });
