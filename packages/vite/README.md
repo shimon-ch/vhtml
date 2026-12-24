@@ -10,7 +10,7 @@ HTML の部品をビルド時に展開する Vite プラグイン。ブラウザ
 npm install -D vite @shimon-ch/vhtml-vite
 ```
 
-Vite 7 か 8 が要る。ESM だけを提供する。
+Vite 7 か 8 と、Node.js 22.12 以上が要る。ESM だけを提供する。
 
 ## 使い方
 

@@ -1,54 +1,34 @@
+import { hasDirective } from "./directive.ts";
 import {
   childrenOf,
-  detach,
-  findAllOutsideInertTemplates,
+  elementsIn,
   getAttr,
   isBlankText,
   isElement,
   removeAttr,
-  replaceWith,
   type ChildNode,
-  type Element,
   type ParentNode,
 } from "./dom.ts";
+import { replaceWith } from "./head.ts";
+
+const slotOf = (node: ChildNode): string => (isElement(node) && getAttr(node, "slot")) || "";
 
 /**
- * 消費側のノード `nodes` を `root` の中の `<slot>` へ実際に移す（ADR-0011）。
- * `slot="x"` を持つ要素は同名の `<slot name="x">` へ、それ以外は名前なしの `<slot>` へ。
- * 名前なしの差し込みが空白テキストだけなら差し込みなしとみなし、既定内容を残す。
- * 差し込み先のない要素は捨てる。同名の `<slot>` が複数あれば先頭だけが受け取る。
- * 素の `<template>`（`<template shadowrootmode>` など）の中の `<slot>` は不活性なので探さない（ADR-0023）。
- * `<template if/each/html>` の中の `<slot>` は探す。レイアウトの合流は式の評価より前に行うため。
+ * 消費側のノード `nodes` を、`root` の中の `<slot>` の位置へ移す（ADR-0011 / ADR-0023）。
+ * 差し込みのない `<slot>` は既定の中身に置き換わり、差し込み先のないノードは捨てられる。
+ * `<template if/each>` の中の `<slot>` も探す。レイアウトへの差し込みは、式の評価より前に行うため。
  */
 export function distribute(root: ParentNode, nodes: readonly ChildNode[]): void {
-  const groups = new Map<string, ChildNode[]>();
-  for (const node of nodes) {
-    const name = isElement(node) ? (getAttr(node, "slot") ?? "") : "";
-    const group = groups.get(name) ?? [];
-    group.push(node);
-    groups.set(name, group);
-  }
-  const unnamed = groups.get("");
-  if (unnamed && unnamed.every(isBlankText)) groups.delete("");
-
-  const filled = new Set<string>();
-  for (const slot of findAllOutsideInertTemplates(root, (el) => el.tagName === "slot")) {
+  const groups = Map.groupBy(nodes, slotOf);
+  // 整形のための空白だけなら、差し込みがないとみなす
+  if (groups.get("")?.every(isBlankText)) groups.delete("");
+  for (const slot of elementsIn(root, hasDirective)) {
+    if (slot.tagName !== "slot") continue;
     const name = getAttr(slot, "name") ?? "";
     const assigned = groups.get(name);
-    if (assigned && !filled.has(name)) {
-      filled.add(name);
-      for (const node of assigned) if (isElement(node)) removeAttr(node, "slot");
-      replaceWith(slot, assigned);
-    } else {
-      replaceWith(slot, childrenOf(slot));
-    }
+    // 同じ名前の `<slot>` が続いても、受け取るのは最初の 1 つだけにする
+    groups.delete(name);
+    for (const node of assigned ?? []) if (isElement(node)) removeAttr(node, "slot");
+    replaceWith(slot, assigned ?? childrenOf(slot));
   }
-  for (const [name, group] of groups) {
-    if (!filled.has(name)) for (const node of group) detach(node);
-  }
-}
-
-/** `root` の直下にある要素。展開後の「出力の根要素」。 */
-export function rootElements(root: ParentNode): Element[] {
-  return root.childNodes.filter(isElement);
 }
