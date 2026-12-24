@@ -2,8 +2,12 @@
   "compilerOptions": {
     "noEmit": true,
     "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "lib": ["es2024"],
+    "types": ["node"],
     "allowImportingTsExtensions": true,
-    "esModuleInterop": true
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true
   }
 }

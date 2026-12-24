@@ -1,13 +1,6 @@
 # vhtml 設計思想
 
-vhtml は「素朴な HTML 部品群」のモノレポである。構成要素は 4 つ。
-
-| パッケージ | 役割 |
-|---|---|
-| `@shimon-ch/vhtml-vite` | HTML の解析から変換までを担う Vite プラグイン。展開と集約だけを行う |
-| `@shimon-ch/vhtml-css` | class なしで使える CSS |
-| `@shimon-ch/vhtml-elements` | ネイティブ優先のコンポーネント |
-| `@shimon-ch/vhtml-motion` | アニメーション。枠だけ予約 |
+vhtml は「素朴な HTML 部品群」のモノレポである。何でできているかは「層構造」の節に書く。
 
 個々の決定は [decisions/](./decisions/) に 1 件 1 ファイルで記録する。用語は [glossary.md](./glossary.md) に従う。検討の経緯は [history/](./history/) に残す。
 
@@ -27,7 +20,7 @@ vhtml は「素朴な HTML 部品群」のモノレポである。構成要素�
 
 ネイティブがカバーしていない場合のみ、Custom Element のコストを払う。その場合も light DOM を既定とし、shadow DOM は隔離が要るときだけ使う（[ADR-0003](./decisions/0003-component-shape.md)）。
 
-補足: cross-root ARIA（Reference Target）は 2026-09 時点で Baseline 未到達（Chrome 152 以降のみ）。shadow DOM を避ける理由の一つ。
+補足: cross-root ARIA（Reference Target）は 2026-12 時点で Baseline 未到達（Chrome 152 以降のみ）。shadow DOM を避ける理由の一つ。
 
 ## UI の目的を JS なしで果たす
 
@@ -67,10 +60,10 @@ class なしで使える独立パッケージ。正しい HTML を書けばそ�
 1. @shimon-ch/vhtml-vite     … HTML 合成。データも reactivity も知らず、展開と集約に徹する
 2. @shimon-ch/vhtml-css      … class なしの CSS
 3. @shimon-ch/vhtml-elements … 三軸をコンポーネント単位で適用する層。css に依存する
-4. 消費するサイト       … 1 から 3 を組み合わせてページを組む。このリポジトリでは apps/site（見本）
+4. 消費するサイト            … 1 から 3 を組み合わせてページを組む。このリポジトリでは apps/site（見本）
 ```
 
-依存の向きは上から下への一方向。逆流（サイト固有の都合がライブラリやツールに漏れること）を避ける。見本サイトはこのリポジトリ内で唯一の消費者なので、見本サイトの都合で API を足したくなったら、それが一般の消費者にも要るかを一度問う。
+依存の向きは上から下への一方向。逆流（サイト固有の都合がライブラリやツールに漏れること）を避ける。アニメーションのうち JS が要るものは、必要になったら独立したパッケージとして足し、css には入れない（[ADR-0006](./decisions/0006-motion-package.md)、[ADR-0043](./decisions/0043-no-empty-motion-package.md)）。見本サイトはこのリポジトリ内で唯一の消費者なので、見本サイトの都合で API を足したくなったら、それが一般の消費者にも要るかを一度問う。
 
 ## SPA について
 

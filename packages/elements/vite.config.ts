@@ -1,18 +1,27 @@
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
-import { commands } from "./tests/commands.ts";
+import { expand } from "./tests/expand.ts";
 
 export default defineConfig({
-  lint: {},
-  fmt: {},
   test: {
-    include: ["src/**/*.test.ts"],
-    browser: {
-      enabled: true,
-      headless: true,
-      provider: playwright(),
-      instances: [{ browser: "chromium" }],
-      commands,
-    },
+    projects: [
+      {
+        test: {
+          name: "browser",
+          include: ["src/**/*.test.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+            commands: {
+              expand: (_context, html: string) => expand(html),
+              wheel: ({ page }, deltaY: number) => page.mouse.wheel(0, deltaY),
+            },
+          },
+        },
+      },
+      { test: { name: "node", include: ["tests/**/*.test.ts"] } },
+    ],
   },
 });

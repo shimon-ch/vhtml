@@ -243,6 +243,11 @@ summary {
   font-weight: bold;
 }
 
+/* 見出しをブロックのままにすると、開閉の印だけが上の行に取り残される */
+summary > :is(h1, h2, h3, h4, h5, h6) {
+  display: inline;
+}
+
 details[open] > summary {
   border-block-end: 1px solid var(--vhtml-border);
 }
@@ -318,7 +323,7 @@ dialog:modal {
   overscroll-behavior: contain;
 }
 
-/* overscroll-behavior はスクロールコンテナにしか効かない。overflow: hidden は ::backdrop をスクロールコンテナにするためにあり、外さない。 */
+/* overscroll-behavior はスクロールコンテナにしか効かないので、overflow: hidden で ::backdrop をスクロールコンテナにする。 */
 dialog::backdrop {
   background: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
   overflow: hidden;

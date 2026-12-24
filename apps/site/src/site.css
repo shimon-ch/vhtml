@@ -24,6 +24,7 @@
 
   body > header nav ul {
     display: flex;
+    flex-wrap: wrap;
     gap: calc(var(--vhtml-space) * 2);
     margin: 0;
     padding: 0;

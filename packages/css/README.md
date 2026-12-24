@@ -2,6 +2,12 @@
 
 class なしで使える CSS。正しい HTML を書けばそのまま整う。
 
+## 入れる
+
+```sh
+npm install @shimon-ch/vhtml-css
+```
+
 ## 使い方
 
 ```html
@@ -47,14 +53,23 @@ class なしで使える CSS。正しい HTML を書けばそのまま整う。
 
 ## トークン
 
-| 名前 | 既定値 |
-|---|---|
-| `--vhtml-bg` | `light-dark(#ffffff, #121212)` |
-| `--vhtml-fg` | `light-dark(#1a1a1a, #e6e6e6)` |
-| `--vhtml-accent` | `light-dark(#0b57d0, #8ab4f8)` |
-| `--vhtml-border` | `light-dark(#c8c8c8, #444444)` |
-| `--vhtml-space` | `0.5rem`。倍数は `calc()` で使う側が導く |
-| `--vhtml-radius` | `0.25rem` |
-| `--vhtml-font` | `system-ui, sans-serif` |
-| `--vhtml-font-size` | `1rem` |
-| `--vhtml-line-height` | `1.6` |
+色、余白、角の丸み、文字は、`--vhtml-` で始まるカスタムプロパティで決めている。名前と既定値は [tokens.css](https://github.com/shimon-ch/vhtml/blob/main/packages/css/src/tokens.css) にある。余白は `--vhtml-space` の 1 つだけで、倍数は使う側が `calc()` で導く。
+
+## 対応ブラウザ
+
+色を `light-dark()` で書いているので、Chrome 123、Edge 123、Firefox 120、Safari 17.5 以降が要る。それより新しい機能は、動きや角の丸みなど、なくても困らない見た目にだけ使っている。
+
+Vite の既定のビルドは、これより古いブラウザも対象にして、`light-dark()` を変数の組に書き換える。書き換わると、スタイルシートに書いた `color-scheme` にしか色が追従しない。`style` 属性やスクリプトで `color-scheme` を変えるなら、対象を上の版に合わせ、書き換えを止める。
+
+```js
+// vite.config.js
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"] },
+});
+```
+
+## ライセンス
+
+MIT

@@ -1,183 +1,110 @@
-import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
-import { assetBytes, expand, layoutShiftOf, render, squash } from "../../tests/browser.ts";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { layoutShiftDuring, render, settled } from "../../tests/browser.ts";
 import "./index.css";
-
-/** 固有資産の縮小後のバイト上限（ADR-0021）。縮小後の実測は index.css 209 / index.js 374 バイト */
-const CSS_LIMIT = 512;
-const JS_LIMIT = 1024;
-
-/** localStorage の鍵。index.js と同じ値を、テスト側から独立に書いて突き合わせる */
-const KEY = "vhtml-color-scheme";
 
 const usage = "<vhtml-color-scheme></vhtml-color-scheme>";
 
-function radios(): HTMLInputElement[] {
-  return [...document.querySelectorAll<HTMLInputElement>(`input[name="${KEY}"]`)];
-}
+const system = page.getByRole("radio", { name: "自動" });
+const light = page.getByRole("radio", { name: "明" });
+const dark = page.getByRole("radio", { name: "暗" });
 
-function radioOf(value: string): HTMLInputElement {
-  const radio = radios().find((r) => r.value === value);
-  if (!radio) throw new Error(`value=${value} のラジオがない`);
-  return radio;
-}
+/** ページに効いている配色 */
+const scheme = (): string => getComputedStyle(document.documentElement).colorScheme;
 
-/** `:root` に効いている配色。切り替えの結果はここにしか出ない */
-function scheme(): string {
-  return getComputedStyle(document.documentElement).colorScheme;
-}
-
-/**
- * 固有 JS を `<script type="module">` で読み込む。
- * 同じ URL のモジュールは 1 文書につき 1 回しか評価されないので、`pass` を変えて別の URL にし、
- * 次のページ読み込みと同じく先頭から評価させる。
- */
-function loadDefinition(pass: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src = `${new URL("./index.js", import.meta.url).href}?pass=${pass}`;
-    script.addEventListener("load", () => {
-      resolve();
-    });
-    script.addEventListener("error", () => {
-      reject(new Error("固有 JS を読み込めない"));
-    });
-    document.head.append(script);
-  });
-}
-
-beforeEach(() => {
-  localStorage.removeItem(KEY);
-  render("");
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-});
-
-afterEach(() => {
-  localStorage.removeItem(KEY);
-});
-
-describe("構造", () => {
-  test("出力の根は <fieldset data-vhtml=color-scheme> で、参照名 vhtml-color-scheme は残らない", async () => {
-    const html = await expand(usage);
-    expect(squash(html)).toBe(
-      '<link rel="stylesheet" href="./index.css">' +
-        '<script type="module" src="./index.js"></script>' +
-        '<fieldset data-vhtml="color-scheme"><legend>配色</legend>' +
-        '<label><input type="radio" name="vhtml-color-scheme" value="system" checked=""> 自動 </label>' +
-        '<label><input type="radio" name="vhtml-color-scheme" value="light"> 明 </label>' +
-        '<label><input type="radio" name="vhtml-color-scheme" value="dark"> 暗 </label>' +
-        "</fieldset>",
-    );
-    render(html);
-    expect(document.querySelector("vhtml-color-scheme")).toBeNull();
-    expect(document.querySelector("fieldset")?.dataset["vhtml"]).toBe("color-scheme");
-  });
-
-  test("資産の <link> と <script> は出力の根要素とみなされず data-vhtml が付かない", async () => {
-    render(await expand(usage));
-    expect(document.querySelector("link")?.dataset["vhtml"]).toBeUndefined();
-    expect(document.querySelector("script")?.dataset["vhtml"]).toBeUndefined();
-  });
-
-  test("ラジオが 3 つあり、既定では system が選ばれている", async () => {
-    render(await expand(usage));
-    expect(radios().map((r) => r.value)).toEqual(["system", "light", "dark"]);
-    expect(
-      radios()
-        .filter((r) => r.checked)
-        .map((r) => r.value),
-    ).toEqual(["system"]);
-    expect(scheme()).toBe("light dark");
-  });
-});
-
-/**
- * 固有 JS を読み込まない状態の検証（ADR-0004 / ADR-0009）。
- * `render` は innerHTML で挿入するため、展開結果に含まれる `<script>` は実行されない。
- */
+// `render` は innerHTML で書き込むので、テンプレートの <script> は動かない
 describe("JS なしで到達できる状態", () => {
-  test("light を選ぶと :root の color-scheme が light になる", async () => {
-    render(await expand(usage));
-    await userEvent.click(radioOf("light"));
+  test("3 つから選べ、はじめは「自動」が選ばれている", async () => {
+    await render(usage);
+    await expect.element(document.body).toMatchAriaInlineSnapshot(`
+      - group "配色":
+        - text: 配色
+        - radio "自動" [checked]
+        - text: 自動
+        - radio "明"
+        - text: 明
+        - radio "暗"
+        - text: 暗
+    `);
+    expect(scheme()).toBe("light dark");
+  });
+
+  test("選ぶと、ページの配色が変わる", async () => {
+    await render(usage);
+    await light.click();
     expect(scheme()).toBe("light");
-  });
-
-  test("dark を選ぶと :root の color-scheme が dark になる", async () => {
-    render(await expand(usage));
-    await userEvent.click(radioOf("dark"));
+    await dark.click();
     expect(scheme()).toBe("dark");
-  });
-
-  test("system に戻すと :root の color-scheme が light dark に戻る", async () => {
-    render(await expand(usage));
-    await userEvent.click(radioOf("dark"));
-    expect(scheme()).toBe("dark");
-    await userEvent.click(radioOf("system"));
+    await system.click();
     expect(scheme()).toBe("light dark");
   });
 });
 
-describe("APG（Radio Group のキーボード操作）", () => {
-  test("Tab でグループに入り、フォーカスは選択中のラジオに当たる", async () => {
-    render(await expand(usage));
-    await userEvent.tab();
-    expect(document.activeElement).toBe(radioOf("system"));
-  });
-
-  test("矢印キーで選択が隣へ移り、配色もそれに従う", async () => {
-    render(await expand(usage));
-    await userEvent.tab();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(radioOf("light").checked).toBe(true);
-    expect(document.activeElement).toBe(radioOf("light"));
-    expect(scheme()).toBe("light");
-    await userEvent.keyboard("{ArrowDown}");
-    expect(radioOf("dark").checked).toBe(true);
-    expect(scheme()).toBe("dark");
-    await userEvent.keyboard("{ArrowUp}");
-    expect(radioOf("light").checked).toBe(true);
-    expect(scheme()).toBe("light");
-  });
+test("APG: Tab で選択中のラジオへ移り、矢印キーで選択が隣へ移る", async () => {
+  await render(usage);
+  await userEvent.tab();
+  await expect.element(system).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(light).toHaveFocus();
+  await expect.element(light).toBeChecked();
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+  await expect.element(dark).toHaveFocus();
+  expect(scheme()).toBe("dark");
 });
 
 describe("JS が足す強化", () => {
-  test("選択が localStorage に保存される", async () => {
-    render(await expand(usage));
-    await loadDefinition(1);
-    await userEvent.click(radioOf("dark"));
-    expect(localStorage.getItem(KEY)).toBe("dark");
+  /** `index.js` と同じ値を、別に書いて突き合わせる */
+  const KEY = "vhtml-color-scheme";
+  let loads = 0;
+
+  /** ページを開き直したときのように、固有の JS を先頭から動かす。同じ URL のモジュールは 1 回しか動かないので、毎回変える。 */
+  async function load(): Promise<void> {
+    loads += 1;
+    await import(/* @vite-ignore */ `./index.js?${loads}`);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
   });
 
-  test("保存された選択が次の読み込みで復元される", async () => {
-    localStorage.setItem(KEY, "dark");
-    render(await expand(usage));
-    expect(radioOf("system").checked).toBe(true);
-    await loadDefinition(2);
-    expect(radioOf("dark").checked).toBe(true);
+  test("選択を保存し、次に開いたときに復元する", async () => {
+    await render(usage);
+    await load();
+    await dark.click();
+    expect(localStorage.getItem(KEY)).toBe("dark");
+
+    await render(usage);
+    await expect.element(system).toBeChecked();
+    await load();
+    await expect.element(dark).toBeChecked();
     expect(scheme()).toBe("dark");
   });
 
-  test("保存がなければテンプレートの既定（system）のまま", async () => {
-    render(await expand(usage));
-    await loadDefinition(3);
-    expect(radioOf("system").checked).toBe(true);
-    expect(scheme()).toBe("light dark");
+  test.for([null, "sepia"])("保存された値が %s なら、「自動」のまま", async (saved) => {
+    if (saved !== null) localStorage.setItem(KEY, saved);
+    await render(usage);
+    await load();
+    await expect.element(system).toBeChecked();
   });
-});
 
-describe("Web Vitals（ADR-0021）", () => {
-  test("描画と固有 JS の読み込みを通して累積レイアウトシフトが 0", async () => {
+  test("localStorage が遮断されていても、配色は選べる", async () => {
+    using _ = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("遮断", "SecurityError");
+    });
+    await render(usage);
+    await load();
+    await dark.click();
+    expect(scheme()).toBe("dark");
+  });
+
+  test("保存した選択が復元されるまでの、累積レイアウトシフトは 0（ADR-0021）", async () => {
     localStorage.setItem(KEY, "dark");
-    const html = await expand(usage);
-    expect(await layoutShiftOf(html, () => loadDefinition(4))).toBe(0);
-    expect(radioOf("dark").checked).toBe(true);
-  });
-
-  test("固有 CSS と JS がバイト上限に収まる", async () => {
-    const bytes = await assetBytes("color-scheme");
-    expect(bytes.files.map((f) => f.file)).toEqual(["index.css", "index.js"]);
-    expect(bytes.css).toBeLessThanOrEqual(CSS_LIMIT);
-    expect(bytes.js).toBeLessThanOrEqual(JS_LIMIT);
+    const shift = await layoutShiftDuring(async () => {
+      await render(usage);
+      await settled();
+      await load();
+    });
+    expect(shift).toBe(0);
+    await expect.element(dark).toBeChecked();
   });
 });

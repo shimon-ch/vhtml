@@ -22,16 +22,17 @@ export default defineConfig({
       data: { base },
     }),
   ],
+  input: globSync(["*.html", "pages/**/*.html"], { cwd: import.meta.dirname }),
+  // 既定の spa は、存在しない URL にもトップページを返す。リンクの誤りに開発中に気づけるよう、404 を返させる
+  appType: "mpa",
   build: {
+    // 書いた CSS と JS をそのまま届ける。既定の target は light-dark() を変数に書き換え、
+    // スクリプトや style 属性で変えた color-scheme に色が追従しなくなる（packages/css/README.md の「対応ブラウザ」）
+    target: "esnext",
+    // modulepreload は 2023 年 9 月に主要なブラウザが揃って対応した。補助のコードは要らない
+    modulePreload: { polyfill: false },
     // 配信パスと同じ形で dist に出す（`/` なら dist/、`/vhtml/` なら dist/vhtml/）。
     // Lighthouse CI の静的サーバーが Pages と同じ URL で開けるようにするため
     outDir: path.join("dist", base),
-    rollupOptions: {
-      input: globSync(["*.html", "pages/**/*.html"], { cwd: import.meta.dirname }).map((file) =>
-        path.join(import.meta.dirname, file),
-      ),
-    },
   },
-  lint: {},
-  fmt: {},
 });

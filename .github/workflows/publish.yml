@@ -1,0 +1,90 @@
+name: publish
+
+# npm への公開（ADR-0038）。版番号と同じ名前のタグ（v0.1.1 など）を push すると走る。
+# 認証は npm の Trusted Publishing（OIDC）で行い、トークンは持たない。
+# npm 側の登録はこのファイル名（publish.yml）に結び付くので、改名したら登録し直す
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # 公開するものを作る段では、ほかの実行が書いたキャッシュを使わない
+      - uses: ./.github/actions/setup
+        with:
+          cache: "false"
+      - name: タグと各パッケージの版が同じことを確かめる
+        run: |
+          for name in css elements vite; do
+            version=$(node -p "require('./packages/$name/package.json').version")
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::packages/$name の版 $version がタグ $GITHUB_REF_NAME と違う"
+              exit 1
+            fi
+          done
+      # workspace:* と publishConfig.exports を書き換えるため、npm ではなく vp（pnpm）で包む
+      - name: 包む
+        run: |
+          for name in css elements vite; do
+            (cd "packages/$name" && vp pm pack --pack-destination "$RUNNER_TEMP/packages")
+          done
+      # リポジトリの中のテストはソースを読むので、包みの中身はここで確かめる（ADR-0040）。
+      # 各パッケージを包みの中身だけに置き換えても、見本サイトのビルドの出力が 1 バイトも変わらないこと
+      - name: 包みから見本サイトを作り、ソースから作ったものと比べる
+        run: |
+          vp -C apps/site build
+          mv apps/site/dist "$RUNNER_TEMP/from-source"
+          for name in css elements vite; do
+            find "packages/$name" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -r {} +
+            tar -xzf "$RUNNER_TEMP/packages/shimon-ch-vhtml-$name-"*.tgz -C "packages/$name" --strip-components=1
+          done
+          vp -C apps/site build
+          diff -r "$RUNNER_TEMP/from-source" apps/site/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+
+  # 公開の権限を持つ段では、リポジトリのコードも依存も動かさない
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      # Trusted Publishing には npm 11.5.1 以降が要る。Node 26 に付く npm はこれを満たす
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      # css は elements の依存なので先に出す。途中で失敗しても、やり直せるように公開済みの版は飛ばす
+      - name: 公開する
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for name in css elements vite; do
+            if npm view "@shimon-ch/vhtml-$name@$version" version 2>/dev/null | grep -q .; then
+              echo "@shimon-ch/vhtml-$name@$version は公開済み"
+              continue
+            fi
+            npm publish "./packages/shimon-ch-vhtml-$name-$version.tgz" --access public
+          done

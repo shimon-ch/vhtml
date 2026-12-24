@@ -8,7 +8,7 @@
 
 利用者がボタンで補足の内容を開いて読み、他の操作を妨げずに閉じられるようにする。開いた内容はページの上に重なって出るが、非モーダルなので、開いている間もページの他の部分は操作できる。
 
-利用者に応答を求め、それが済むまでページの他の部分を操作させない場面（確認、入力の要求）はモーダルであり、この部品の目的ではない。モーダルが要るなら dialog（別のコンポーネント）を使う。
+利用者に応答を求め、それが済むまでページの他の部分を操作させない場面（確認、入力の要求）はモーダルであり、このコンポーネントの目的ではない。モーダルが要るなら dialog（別のコンポーネント）を使う。
 
 ### JS なしで到達できる状態
 
@@ -34,9 +34,7 @@
 
 ## テンプレート
 
-```html
-<div popover><slot></slot></div>
-```
+中身は [index.html](./index.html)。
 
 - 子要素はすべて `<div>` の中へ移る
 - テンプレートが式で使う属性はないので、参照タグの属性はすべて `<div>` へ透過する（ADR-0010）。`id` は開くボタンが指す先なので必ず書く。`aria-*` などもそのまま書ける
@@ -46,9 +44,9 @@
 
 テンプレートの `popover` は空の値で、auto 状態になる。auto は外側の押下と Esc で閉じ、開くと他の auto の popover を閉じる。
 
-`popover="hint"` は既定にしない。2026-10 時点で `hint` に対応しているのは Chrome 151 以降と Firefox 153 以降だけで、Safari は対応していない（Chrome 133〜150 と Firefox 149〜152 は古い仕様の実装で、振る舞いが一貫しない）。未対応のブラウザは `hint` を不正な値として扱い、HTML の仕様上、`popover` 属性の不正な値は manual 状態になる。manual は外側の押下でも Esc でも閉じない。つまり `hint` を既定にすると、未対応のブラウザで閉じ方が失われる。対応ブラウザだけが得をする段階的な強化にならず、未対応のブラウザで劣化する。
+`popover="hint"` は既定にしない。`hint` は 2026-12-14 に Baseline に達したばかりで（Chrome 151、Firefox 153、Safari 27.3）、それより前の版は `hint` を不正な値として扱うか、古い仕様のまま実装している。HTML の仕様上、`popover` 属性の不正な値は manual 状態になり、manual は外側の押下でも Esc でも閉じない。つまり `hint` を既定にすると、古い版で閉じ方が失われる。対応ブラウザだけが得をする段階的強化にならず、未対応のブラウザで劣化する。
 
-利用者が参照タグに `popover="hint"` を書くことはできる（透過）。対応ブラウザでの振る舞いは次のとおりで、Chromium で実測してテストしている。
+利用者が参照タグに `popover="hint"` を書くことはできる（透過）。対応ブラウザでの振る舞いは次のとおり。
 
 - `hint` を開いても、開いている auto の popover は閉じない
 - 外側の押下と Esc で閉じる
@@ -71,7 +69,7 @@ Invoker Commands でも同じに動く:
 <button type="button" commandfor="tip" command="toggle-popover">ヒント</button>
 ```
 
-`popovertarget` を推奨するのは、対応ブラウザの幅が広いため。Popover（`popover` 属性と `popovertarget`）は 2025-01-27 に Baseline に達し、Invoker Commands（`commandfor` と `command`）は 2025-12-12 に達した。Invoker Commands に未対応のブラウザでは、`commandfor` のボタンを押しても何も起きない。
+`popovertarget` を推奨するのは、対応ブラウザの幅が広いため。Popover（`popover` 属性と `popovertarget`）は 2025-01-27 に Baseline に達し、Invoker Commands（`commandfor` と `command`）は 2025-12-12 に達した（[web-features](https://github.com/web-platform-dx/web-features) による。2026-12-25 に確認）。Invoker Commands に未対応のブラウザでは、`commandfor` のボタンを押しても何も起きない。
 
 ## 使い方
 
@@ -99,7 +97,13 @@ Invoker Commands でも同じに動く:
 </vhtml-popover>
 ```
 
-展開後は `<div popover="manual" id="note" data-vhtml="popover">` になる。
+展開後:
+
+```html
+<div popover="manual" id="note" data-vhtml="popover">
+  <p>補足の内容</p>
+</div>
+```
 
 ## APG との対応
 
@@ -113,7 +117,7 @@ APG には popover そのもののパターンがない。開閉は Disclosure �
 | Esc で閉じる | Dialog | auto 状態の popover の既定の動作 |
 | 閉じたら開いた要素へフォーカスが戻る | Dialog | 中にフォーカスがある状態で閉じると、ブラウザが開いたボタンへフォーカスを戻す |
 
-フォーカス順について、Chromium で実測した振る舞い:
+フォーカス順は次のとおり。Chromium だけで確かめている（ADR-0009）。
 
 - 開いてもフォーカスはボタンに残る。次の Tab で popover の中の最初の要素へ移る。DOM 上でボタンと popover の間に別の要素があっても、ブラウザがフォーカス順を調整し、開いたボタンの直後に popover の中を挟む
 - popover の中の最後の要素から Tab を押すと、開いたボタンの DOM 上の次の要素へ移る。フォーカスが外へ出ても popover は閉じない

@@ -1,221 +1,124 @@
-import {
-  appendToHead,
-  detachWithIndent,
-  findAllInDocumentTree,
-  findAllOutsideDiscardedContent,
-  findFirst,
-  getAttr,
-  lineOf,
-  setAttr,
-  type Document,
-  type Element,
-  type ParentNode,
-} from "./dom.ts";
-import { markValueBraces, unmarkBraces } from "./source.ts";
+import { markBraces, unmarkBraces } from "./braces.ts";
+import { elementsIn, getAttr, hasToken, setAttr, type Element, type ParentNode } from "./dom.ts";
+import { appendToHead, detachWithIndent } from "./head.ts";
+import { errorAt } from "./origin.ts";
+import type { Page } from "./source.ts";
 import { TemplateError, type TransformOptions } from "./types.ts";
 
-const LINK_RELS = ["stylesheet", "modulepreload", "preload"];
+type ResolveAsset = NonNullable<TransformOptions["resolveAsset"]>;
 
-/** 集約の対象の資産要素。`kind` は種類、`attr` は URL を持つ属性の名前、`url` は書かれたままの値。 */
-interface AssetRef {
+/** `<head>` へ集約する資産（ADR-0013）。`url` は、属性 `attr` に書かれたままの URL。 */
+interface Asset {
   kind: string;
   attr: "href" | "src";
   url: string;
 }
 
-/** 集約の対象なら、その種類と URL の在処を返す（ADR-0013）。対象でなければ `undefined`。 */
-function assetRef(el: Element): AssetRef | undefined {
+const LINK_RELS = ["stylesheet", "modulepreload", "preload"];
+
+/** 要素が資産なら、その種類と URL を返す。 */
+export function assetOf(el: Element): Asset | undefined {
   if (el.tagName === "link") {
-    const rels = (getAttr(el, "rel") ?? "").split(/\s+/);
-    const kind = LINK_RELS.find((r) => rels.includes(r));
-    const href = getAttr(el, "href");
-    if (kind === undefined || href === undefined) return undefined;
-    return { kind: `link:${kind}`, attr: "href", url: href };
+    const kind = LINK_RELS.find((rel) => hasToken(el, "rel", rel));
+    const url = getAttr(el, "href");
+    return kind === undefined || url === undefined ? undefined : { kind, attr: "href", url };
   }
   if (el.tagName === "script" && getAttr(el, "type") === "module") {
-    const src = getAttr(el, "src");
-    return src === undefined ? undefined : { kind: "script:module", attr: "src", url: src };
+    const url = getAttr(el, "src");
+    return url === undefined ? undefined : { kind: "module", attr: "src", url };
   }
   return undefined;
 }
 
-/**
- * 集約の対象なら、種類と URL を組にした鍵を返す（ADR-0013）。
- * 同じ URL でも `<link rel="modulepreload">` と `<script type="module">` は別物なので、種類を鍵に含める。
- * URL は文字参照の波括弧の印（ADR-0035）を戻してから比べる。印の有無にかかわらず、同じ URL は同じ鍵になる。
- */
-export function assetKey(el: Element): string | undefined {
-  const ref = assetRef(el);
-  return ref === undefined ? undefined : `${ref.kind}:${unmarkBraces(ref.url)}`;
+/** URL を、ファイルを指す部分、`?` から後ろ、`#` から後ろに分けたもの。つなげると元に戻る。 */
+interface Specifier {
+  path: string;
+  query: string;
+  hash: string;
 }
 
-/** スキームを持つ URL（`https:`、`data:` など）。 */
-const SCHEME = /^[a-z][a-z\d+\-.]*:/i;
-
-/**
- * 資産の指定子を、ファイルを指すパスの部分と、最初の `?` か `#` から後ろの部分に分ける（ADR-0034）。
- * `#` で始まる指定子（Node のサブパス import）は、先頭の `#` を区切りとみなさず、2 文字目以降の `?` と `#` で切る。
- * 区切りがなければ `suffix` は空文字。
- */
-function splitSpecifier(specifier: string): { path: string; suffix: string } {
-  const start = specifier.startsWith("#") ? 1 : 0;
-  const found = specifier.slice(start).search(/[?#]/);
-  const end = found === -1 ? specifier.length : start + found;
-  return { path: specifier.slice(0, end), suffix: specifier.slice(end) };
+/** 先頭の `#` は区切りとみなさず、`path` に入れる。Node.js のサブパス import が `#` で始まるため（ADR-0034）。 */
+function parseSpecifier(url: string): Specifier {
+  const [, path = "", query = "", hash = ""] = /^(#?[^?#]*)(\?[^#]*)?(#[\s\S]*)?$/.exec(url) ?? [];
+  return { path, query, hash };
 }
 
-/**
- * 書かれた URL のパスの部分 `path`（`splitSpecifier`）が、ファイルの位置を基準に解決する対象か。
- * `/` で始まる URL、スキームを持つ URL、空の URL は対象外で、書かれたまま Vite に渡る。
- * パスの部分に `{{` を含む URL も対象外で、式の評価の後の値のまま Vite に渡る（ADR-0034）。
- * `?` か `#` から後ろの部分の `{{` は問わない。
- */
-function isFileSpecifier(path: string): boolean {
-  return path !== "" && !path.startsWith("/") && !SCHEME.test(path) && !path.includes("{{");
+/** 解決した URL に、書かれた `?` と `#` から後ろを付け直す（ADR-0034）。 */
+function withSuffix(url: string, written: Specifier): string {
+  const { path, query, hash } = parseSpecifier(url);
+  const joined =
+    query !== "" && written.query !== ""
+      ? `${query}&${written.query.slice(1)}`
+      : query + written.query;
+  return path + joined + (written.hash || hash);
 }
 
 /**
- * `splitSpecifier` の `suffix`（空文字か、`?` か `#` で始まる文字列）を、`?` から `#` の前までと、`#` から後ろに分ける。
- * どちらも区切りの文字を含み、なければ空文字。先頭の `#` も区切りとみなす。
+ * ファイルの位置を基準に解決する指定子か。
+ * `/` で始まる URL とスキームを持つ URL は、書かれたまま Vite に渡す。`{{ }}` を含む URL は、式を評価するまで決まらない。
  */
-function splitSuffix(suffix: string): { query: string; hash: string } {
-  const hashAt = suffix.indexOf("#");
-  return hashAt === -1
-    ? { query: suffix, hash: "" }
-    : { query: suffix.slice(0, hashAt), hash: suffix.slice(hashAt) };
-}
+const isFileSpecifier = (path: string): boolean =>
+  path !== "" && !/^(?:\/|[a-z][a-z\d+\-.]*:)/i.test(path) && !path.includes("{{");
 
-/**
- * 解決した URL `resolved` に、書かれた指定子から外した `?` か `#` から後ろ `suffix` を付け直す（ADR-0034）。
- * `resolved` も `splitSpecifier` で分けるので、`#` で始まる `resolved` の先頭の `#` は区切りとみなさない。
- * 両方に `?` から後ろがあれば、`resolved` のものの後ろに `&` でつなぐ。
- * `suffix` に `#` から後ろがあれば、`resolved` の `#` から後ろをそれで置き換える。なければ `resolved` のものを残す。
- */
-function attachSuffix(resolved: string, suffix: string): string {
-  if (suffix === "") return resolved;
-  const { path, suffix: resolvedSuffix } = splitSpecifier(resolved);
-  const target = splitSuffix(resolvedSuffix);
-  const written = splitSuffix(suffix);
-  const query =
-    written.query === ""
-      ? target.query
-      : target.query === ""
-        ? written.query
-        : `${target.query}&${written.query.slice(1)}`;
-  return path + query + (written.hash === "" ? target.hash : written.hash);
-}
-
-/** `JSON.stringify` で表せれば、その文字列。表せなければ（`undefined`、関数、循環する値など）`undefined`。 */
-/** 文字列の `message` を持つ値なら、その `message` を返す。`instanceof Error` に頼らず、別の realm の `Error` も拾う。 */
-function messageOf(value: unknown): string | undefined {
-  return typeof value === "object" &&
-    value !== null &&
-    "message" in value &&
-    typeof value.message === "string"
-    ? value.message
-    : undefined;
-}
-
-function toJson(value: unknown): string | undefined {
+/** `resolveAsset` が投げた値から、解決できない理由を読む。別の realm の `Error` も `message` で読む。 */
+function reasonOf(thrown: unknown): string {
+  if (typeof thrown === "object" && thrown !== null && "message" in thrown) {
+    if (typeof thrown.message === "string") return thrown.message;
+  }
   try {
-    return JSON.stringify(value);
+    // JSON で表せない値では、型定義と違って `undefined` が返る
+    return JSON.stringify(thrown) || String(thrown);
   } catch {
-    return undefined;
+    return String(thrown);
   }
 }
 
-/**
- * `resolveAsset` が投げた値 `error` を、資産を書いたファイル `fromPath` と要素 `el` の行の `TemplateError` にする。
- * `error` が `TemplateError` なら、パスと行を重ねないよう、そのまま返す。
- * それ以外は理由を添える。文字列の `message` を持つ値（別の realm の `Error` を含む）なら `message`、
- * それ以外は JSON で表せれば JSON、表せなければ `String` の結果を理由にする。
- */
-function resolutionError(
-  error: unknown,
+/** `el` に書かれた指定子を URL に直す。直せなければ、書いた場所と理由を示す例外にする（ADR-0034）。 */
+async function resolveSpecifier(
+  el: Element,
   specifier: string,
   fromPath: string,
-  el: Element,
-): TemplateError {
-  if (error instanceof TemplateError) return error;
-  const reason = messageOf(error) ?? toJson(error) ?? String(error);
-  return new TemplateError(`資産 ${specifier} を解決できない: ${reason}`, fromPath, lineOf(el));
-}
-
-/** `resolveAsset` の結果。拒否されたときは投げた値を `error` に持つ。 */
-type Resolution = { ok: true; url: string | null } | { ok: false; error: unknown };
-
-/**
- * `resolve` を呼び、その結果を拒否されない `Resolution` の Promise にする。`Promise.all` が最初の拒否で止まらないようにする。
- * `resolve` が同期的に投げた値も `error` に入れる。
- */
-async function settle(resolve: () => Promise<string | null>): Promise<Resolution> {
+  resolveAsset: ResolveAsset,
+): Promise<string> {
   try {
-    return { ok: true, url: await resolve() };
+    const url = await resolveAsset(specifier, fromPath);
+    if (url !== null) return url;
   } catch (error) {
-    return { ok: false, error };
+    if (error instanceof TemplateError) throw error;
+    throw errorAt(el, `資産 ${specifier} を解決できない: ${reasonOf(error)}`);
   }
+  throw errorAt(el, `資産 ${specifier} が見つからない`);
 }
 
-/**
- * `root` の中の資産要素の URL を、`fromPath` の位置を基準に解決した URL へ書き換える。
- * 集約より前に呼ぶ。重複除去の鍵が解決後の URL になり、別々のテンプレートが同じ資産を指しても 1 つにまとまる。
- * 解決は式の評価より前に行う。パスの部分に `{{` を含む URL は解決しない（`isFileSpecifier`）。
- * `resolveAsset` にはパスの部分だけを、文字参照で書いた波括弧を `{` と `}` に戻して渡す（`unmarkBraces`）。
- * 返った URL は、`{{` か `}}` を含めば波括弧を区切りとみなさない文字にし（`markValueBraces`。ADR-0035）、`?` か `#` から後ろを付け直す（`attachSuffix`）。
- * 素の `<template>`（`<template shadowrootmode>` を含む）の中身も、`<template if/each>` の中身も解決する（ADR-0024）。
- * `html` を持ち `each` を持たない `<template>` の中身は、描画で捨てられるので解決しない。
- * ただし素の `<template>` の中の `<template html>` は描画されず中身が残るので、その中身は解決する（`findAllOutsideDiscardedContent`）。
- * すべての指定子の解決を並べて待ち、その後で文書順に書き換える。同じ指定子の解決を 1 回にまとめるのは `resolveAsset` の控えに任せる。
- * 文書順で最初に解決できなかった要素について、`resolveAsset` が null を返したら、`fromPath` とその要素の行を添えて `TemplateError` を投げる（ADR-0034）。
- * `resolveAsset` が例外を投げたら、`resolutionError` の `TemplateError` を投げる。
- */
+/** `root` の中の資産の URL を、`fromPath` の位置を基準に解決した URL に書き換える（ADR-0024）。 */
 export async function resolveAssetUrls(
   root: ParentNode,
   fromPath: string,
-  resolveAsset: NonNullable<TransformOptions["resolveAsset"]>,
+  resolveAsset: ResolveAsset | undefined,
 ): Promise<void> {
-  const targets = findAllOutsideDiscardedContent(root, (e) => assetRef(e) !== undefined).flatMap(
-    (el) => {
-      const ref = assetRef(el);
-      if (ref === undefined) return [];
-      const { path, suffix } = splitSpecifier(ref.url);
-      if (!isFileSpecifier(path)) return [];
-      return [{ el, attr: ref.attr, specifier: unmarkBraces(path), suffix }];
-    },
-  );
-  const resolved = await Promise.all(
-    targets.map(async (target) => ({
-      ...target,
-      resolution: await settle(() => resolveAsset(target.specifier, fromPath)),
-    })),
-  );
-  for (const { el, attr, specifier, suffix, resolution } of resolved) {
-    if (!resolution.ok) throw resolutionError(resolution.error, specifier, fromPath, el);
-    if (resolution.url === null) {
-      throw new TemplateError(`資産 ${specifier} が見つからない`, fromPath, lineOf(el));
-    }
-    setAttr(el, attr, attachSuffix(markValueBraces(resolution.url), suffix));
+  if (resolveAsset === undefined) return;
+  for (const el of elementsIn(root, () => true)) {
+    const asset = assetOf(el);
+    if (asset === undefined) continue;
+    const written = parseSpecifier(asset.url);
+    if (!isFileSpecifier(written.path)) continue;
+    const url = await resolveSpecifier(el, unmarkBraces(written.path), fromPath, resolveAsset);
+    setAttr(el, asset.attr, withSuffix(markBraces(url), written));
   }
 }
 
 /**
- * 文書中の資産（`<link rel="stylesheet|modulepreload|preload">` と `src` 付き `<script type="module">`）を
- * 文書順のまま `<head>` の末尾へ移し、同じ種類と URL のものは最初の 1 つだけ残す。`<head>` がなければ何もしない。
- * `<head>` の中の空白は要素と一緒に動かし、`<body>` の空白には触らない（ADR-0030）。
- * `indent` は移した資産の前に置く `<head>` の字下げで、`appendToHead` に渡す。描画で `<head>` の子が消える前に `headIndent` で求めておく。
- * 式の評価の後に呼ぶ。どの `<template>` の中身も探さない（`findAllInDocumentTree`）。
+ * 資産を文書順のまま `<head>` の末尾へ移し、種類と URL が同じものは最初の 1 つだけを残す（ADR-0013）。
+ * 式を評価した後に呼ぶ。このとき残っている `<template>` の中身は、不活性な中身か影の木なので探さない。
  */
-export function aggregate(document: Document, indent: string | undefined): void {
-  const head = findFirst(document, "head");
-  if (!head) return;
+export function aggregate({ document, head, headIndent }: Page): void {
   const seen = new Set<string>();
-  for (const el of findAllInDocumentTree(document, (e) => assetKey(e) !== undefined)) {
-    const key = assetKey(el)!;
-    if (seen.has(key)) {
-      detachWithIndent(el);
-      continue;
-    }
+  for (const el of elementsIn(document, () => false)) {
+    const asset = assetOf(el);
+    if (asset === undefined) continue;
+    const key = `${asset.kind} ${unmarkBraces(asset.url)}`;
+    if (seen.has(key)) detachWithIndent(el);
+    else appendToHead(head, el, headIndent);
     seen.add(key);
-    appendToHead(head, el, indent);
   }
 }

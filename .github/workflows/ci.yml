@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # publish.yml が、公開の前に同じ検査を通すために呼ぶ
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,17 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Vite+、Node、pnpm（版は package.json の devEngines.packageManager）を用意する（ADR-0037）。
-      # 版は正確に固定する。v1 タグはもう更新されない
-      - uses: voidzero-dev/setup-vp@v1.21.2
-        with:
-          node-version: 26
-          cache: true
-          run-install: false
-      - run: vp install --frozen-lockfile
-      - run: vp -C packages/vite pack
-      - run: vp check
-      # playwright は @shimon-ch/vhtml-elements の依存なので、その文脈で実行する
-      - run: vp exec --filter @shimon-ch/vhtml-elements --fail-if-no-match playwright install --with-deps chromium
-      - run: vp run -r test
-      - run: vp -C apps/site build
+      - uses: ./.github/actions/setup
+      # playwright は @shimon-ch/vhtml-elements の依存なので、その文脈で実行する。
+      # テストは画面を出さないので、画面を持たない Chromium だけを入れる
+      - run: vp exec --filter @shimon-ch/vhtml-elements --fail-if-no-match playwright install --with-deps --only-shell chromium
+      - run: vp run ready

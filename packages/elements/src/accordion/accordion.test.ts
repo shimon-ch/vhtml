@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, test } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
-import { assetBytes, expand, layoutShiftOf, render, squash } from "../../tests/browser.ts";
+import { describe, expect, test } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { layoutShiftDuring, render } from "../../tests/browser.ts";
 
 const faq = `
 <vhtml-accordion name="faq" open>
@@ -12,114 +12,51 @@ const faq = `
   <p>答え 2</p>
 </vhtml-accordion>`;
 
-function items(): HTMLDetailsElement[] {
-  return [...document.querySelectorAll("details")];
-}
+const question1 = page.getByRole("heading", { name: "質問 1" });
+const question2 = page.getByRole("heading", { name: "質問 2" });
+const answer1 = page.getByText("答え 1");
+const answer2 = page.getByText("答え 2");
 
-function summaryOf(details: HTMLDetailsElement): HTMLElement {
-  const summary = details.querySelector("summary");
-  if (!summary) throw new Error("summary がない");
-  return summary;
-}
-
-beforeEach(() => {
-  render("");
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+test("JS なし: はじめは open を書いた項目だけが開き、見出しを押すと開閉する。同じ name の項目は 1 つだけが開く", async () => {
+  await render(faq);
+  await expect.element(answer1).toBeVisible();
+  await expect.element(answer2).not.toBeVisible();
+  await question2.click();
+  await expect.element(answer2).toBeVisible();
+  await expect.element(answer1).not.toBeVisible();
+  await question2.click();
+  await expect.element(answer2).not.toBeVisible();
 });
 
-describe("構造", () => {
-  test("出力の根は <details data-vhtml=accordion> で、参照名 vhtml-accordion は残らない", async () => {
-    const html = await expand(faq);
-    expect(squash(html)).toBe(
-      '<details name="faq" open="" data-vhtml="accordion"><summary><h3>質問 1</h3></summary><p>答え 1</p></details>' +
-        '<details name="faq" data-vhtml="accordion"><summary><h3>質問 2</h3></summary><p>答え 2</p></details>',
-    );
-    render(html);
-    expect(document.querySelector("vhtml-accordion")).toBeNull();
-    expect(items().map((d) => d.dataset["vhtml"])).toEqual(["accordion", "accordion"]);
-  });
-
-  test("name と open はテンプレートが使わないので <details> へ透過する", async () => {
-    render(await expand(faq));
-    const [first, second] = items();
-    expect(first?.getAttribute("name")).toBe("faq");
-    expect(second?.getAttribute("name")).toBe("faq");
-    expect(first?.open).toBe(true);
-    expect(second?.open).toBe(false);
-  });
-
-  test("slot=summary の見出しは <summary> の中へ移り、slot 属性は消える", async () => {
-    render(await expand(faq));
-    expect(document.querySelector("[slot]")).toBeNull();
-    const headings = items().map((d) => summaryOf(d).querySelector("h3")?.textContent);
-    expect(headings).toEqual(["質問 1", "質問 2"]);
-  });
+test("APG: Tab で見出しから見出しへ移り、Enter と Space で開閉する", async () => {
+  await render(faq);
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(answer1).not.toBeVisible();
+  await userEvent.keyboard("[Space]");
+  await expect.element(answer1).toBeVisible();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(answer2).toBeVisible();
 });
 
-describe("JS なしで到達できる状態（ADR-0004 / ADR-0009）", () => {
-  test("summary をクリックすると開き、もう一度クリックすると閉じる", async () => {
-    render(await expand(faq));
-    const [, second] = items();
-    if (!second) throw new Error("2 つ目の details がない");
-    await userEvent.click(summaryOf(second));
-    expect(second.open).toBe(true);
-    await userEvent.click(summaryOf(second));
-    expect(second.open).toBe(false);
+describe("見た目（base.css）", () => {
+  const boxOf = (index: number): DOMRect =>
+    page.getByRole("group").nth(index).element().getBoundingClientRect();
+
+  test("見出しは、開閉の印と同じ行に並ぶ", async () => {
+    await render(faq);
+    const heading = question1.element().getBoundingClientRect();
+    // 印だけが上の行に残ると、見出しの上に 1 行分の空きができる
+    expect(heading.top - boxOf(0).top).toBeLessThan(heading.height);
   });
 
-  test("同じ name を持つ項目は排他になり、片方を開くともう片方が閉じる", async () => {
-    render(await expand(faq));
-    const [first, second] = items();
-    if (!first || !second) throw new Error("details が 2 つない");
-    expect(first.open).toBe(true);
-    await userEvent.click(summaryOf(second));
-    expect(second.open).toBe(true);
-    expect(first.open).toBe(false);
-  });
-});
-
-describe("APG（Disclosure / Accordion のキーボード操作）", () => {
-  test("Tab で summary にフォーカスが移る", async () => {
-    render(await expand(faq));
-    const [first] = items();
-    if (!first) throw new Error("details がない");
-    await userEvent.tab();
-    expect(document.activeElement).toBe(summaryOf(first));
-  });
-
-  test("フォーカス中の summary は Enter と Space で開閉する", async () => {
-    render(await expand(faq));
-    const [first] = items();
-    if (!first) throw new Error("details がない");
-    await userEvent.tab();
-    expect(first.open).toBe(true);
-    await userEvent.keyboard("{Enter}");
-    expect(first.open).toBe(false);
-    await userEvent.keyboard("[Space]");
-    expect(first.open).toBe(true);
-  });
-});
-
-describe("連結の見た目（base.css）", () => {
   test("同じ name の項目は枠線を 1px 重ね、境界が 1 本の線になる", async () => {
-    render(await expand(faq));
-    const [first, second] = items();
-    if (!first || !second) throw new Error("details が 2 つない");
-    const gap = second.getBoundingClientRect().top - first.getBoundingClientRect().bottom;
-    expect(gap).toBeCloseTo(-1, 1);
+    await render(faq);
+    expect(boxOf(1).top - boxOf(0).bottom).toBeCloseTo(-1, 1);
   });
 });
 
-describe("Web Vitals（ADR-0021）", () => {
-  test("展開結果の描画で累積レイアウトシフトが 0", async () => {
-    const html = await expand(faq);
-    expect(await layoutShiftOf(html)).toBe(0);
-  });
-
-  test("固有の CSS と JS を持たない（base.css で足りる）", async () => {
-    const bytes = await assetBytes("accordion");
-    expect(bytes.files).toEqual([]);
-    expect(bytes.css).toBe(0);
-    expect(bytes.js).toBe(0);
-  });
+test("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
+  expect(await layoutShiftDuring(() => render(faq))).toBe(0);
 });

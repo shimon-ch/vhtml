@@ -1,30 +1,28 @@
 # vhtml
 
-素朴な HTML 部品群のモノレポ。見本サイトは https://shimon-ch.github.io/vhtml/ 。npm にはまだ公開していない（ADR-0027）。
+素朴な HTML 部品群のモノレポ。見本サイトは https://shimon-ch.github.io/vhtml/ 。
 
 | パッケージ | 役割 |
 |---|---|
-| `@shimon-ch/vhtml-vite` | HTML の解析から変換までを担う Vite プラグイン。展開と集約だけを行う |
-| `@shimon-ch/vhtml-css` | class なしで使える CSS |
-| `@shimon-ch/vhtml-elements` | ネイティブ優先のコンポーネント |
-| `@shimon-ch/vhtml-motion` | アニメーション。枠だけ予約 |
-| `apps/site` | 見本サイト。GitHub Pages に出す。公開パッケージではない |
+| [`@shimon-ch/vhtml-vite`](./packages/vite/README.md) | HTML の解析から変換までを担う Vite プラグイン。展開と集約だけを行う |
+| [`@shimon-ch/vhtml-css`](./packages/css/README.md) | class なしで使える CSS |
+| [`@shimon-ch/vhtml-elements`](./packages/elements/README.md) | ネイティブ優先のコンポーネント |
 
-## 根底にある問い
-
-> 「これは本当に JS / Custom Element でなければ実現できないのか？」を常に先に問い、答えが No なら足さない。
+使い方は、それぞれの README にある。npm にはまだ公開していない（2026-12-25 時点）。README の「入れる」は、公開した後の手順である。
 
 ## 文書
 
+- [AGENTS.md](./AGENTS.md) — 変更する人と AI エージェントのための、判断の原則と手順
 - [docs/design.md](./docs/design.md) — 思想の本文
 - [docs/decisions/](./docs/decisions/) — 決定記録（ADR）。1 件 1 ファイル
 - [docs/glossary.md](./docs/glossary.md) — 用語集
 - [docs/history/](./docs/history/) — 検討の経緯
 
-## 依存の向き
+## 版を上げて公開する
 
-```
-vite → css → elements → 消費するサイト
-```
+初回は、npm への登録が要るので手順が違う（[ADR-0038](./docs/decisions/0038-publish-to-npm.md)）。2 回目からは次のとおり。
 
-一方向。サイト固有の都合をライブラリやツールへ逆流させない。
+1. `packages/css`、`packages/elements`、`packages/vite` の `version` を同じ値に上げ、main に取り込む
+2. main で `git tag v0.1.1` のように版と同じ名前のタグを作り、`git push origin v0.1.1` する
+
+`publish.yml` が検査とテストを通してから npm に公開する。

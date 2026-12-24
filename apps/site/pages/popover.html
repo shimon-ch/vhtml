@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <link rel="layout" href="/src/layouts/base.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>popover — vhtml</title>
+    <meta
+      name="description"
+      content="@shimon-ch/vhtml-elements の popover。popover 属性で開く非モーダルの重ね表示"
+    />
+  </head>
+  <body>
+    <vhtml-site-nav slot="nav" current="popover" base="{{ base }}"></vhtml-site-nav>
+    <h1>popover</h1>
+    <p>
+      ボタンで開く重ね表示。非モーダルなので、開いている間もページの他の部分を操作できる。JS
+      は使わない。
+    </p>
+    <h2>見本</h2>
+    <button type="button" popovertarget="tip">ヒント</button>
+    <vhtml-popover id="tip">
+      <p>外側を押すか Esc で閉じる。</p>
+    </vhtml-popover>
+    <h2>使い方</h2>
+    <p>開くボタンは標準の属性で書き、<code>id</code> で popover を指す。</p>
+    <pre><code>&lt;button type="button" popovertarget="tip"&gt;ヒント&lt;/button&gt;
+&lt;vhtml-popover id="tip"&gt;
+  &lt;p&gt;外側を押すか Esc で閉じる。&lt;/p&gt;
+&lt;/vhtml-popover&gt;</code></pre>
+    <p>
+      引数と、使う側が守ることは<a
+        href="https://github.com/shimon-ch/vhtml/blob/main/packages/elements/src/popover/spec.md"
+        >仕様</a
+      >にある。
+    </p>
+  </body>
+</html>
