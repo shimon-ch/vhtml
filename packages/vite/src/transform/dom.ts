@@ -39,11 +39,15 @@ export function getAttr(el: Element, name: string): string | undefined {
   return el.attrs.find((a) => a.name === name)?.value;
 }
 
-/** 属性を設定する。既にあれば値を置き換える。 */
+/**
+ * 属性を設定する。既にあれば値を置き換える。
+ * 解析で作り直された整形要素（`<a>` など）は、属性の配列を元の要素と共有する。ほかの要素の属性まで変えないよう、配列ごと差し替える。
+ */
 export function setAttr(el: Element, name: string, value: string): void {
-  const existing = el.attrs.find((a) => a.name === name);
-  if (existing) existing.value = value;
-  else el.attrs.push({ name, value });
+  const exists = el.attrs.some((attr) => attr.name === name);
+  el.attrs = exists
+    ? el.attrs.map((attr) => (attr.name === name ? { ...attr, value } : attr))
+    : [...el.attrs, { name, value }];
 }
 
 export function removeAttr(el: Element, name: string): void {

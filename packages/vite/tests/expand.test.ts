@@ -36,6 +36,16 @@ test("使われなかった引数は出力の最上位要素すべてへ透過�
   );
 });
 
+test("解析で作り直されて根要素の中に入った整形要素には、根要素の属性を付けない", async () => {
+  // `</a>` が `<p>` より先に閉じるので、解析は `<p>` の中に `<a>` をもう 1 つ作る
+  const html = await expand('<vhtml-x id="i"></vhtml-x>', {
+    x: '<a href="/">a<p>b</a>c</p>',
+  });
+  expect(html).toBe(
+    '<a href="/" id="i" data-vhtml="x">a</a><p id="i" data-vhtml="x"><a href="/">b</a>c</p>',
+  );
+});
+
 test("テンプレートで使われた引数は透過しない（if / html でも同じ）", async () => {
   const html = await expand('<vhtml-x show="yes" raw="<b>r</b>" plain="p"></vhtml-x>', {
     x: '<div><template if="show">s</template><template html="raw"></template></div>',
