@@ -16,15 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Vite+、Node、pnpm（版は package.json の devEngines.packageManager）を用意する（ADR-0037）。
-      # 版は ci.yml と揃える
-      - uses: voidzero-dev/setup-vp@v1.21.2
-        with:
-          node-version: 26
-          cache: true
-          run-install: false
-      - run: vp install --frozen-lockfile
-      - run: vp -C packages/vite pack
+      - uses: ./.github/actions/setup
       - run: vp -C apps/site build
         env:
           # このリポジトリの Pages の配信パス（ADR-0028、名前は ADR-0036）

@@ -15,17 +15,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
   pack:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # 版は ci.yml と揃える
-      - uses: voidzero-dev/setup-vp@v1.21.2
+      # 公開するものを作る段では、ほかの実行が書いたキャッシュを使わない
+      - uses: ./.github/actions/setup
         with:
-          node-version: 26
-          cache: false
-          run-install: false
-      - run: vp install --frozen-lockfile
+          cache: "false"
       - name: タグと各パッケージの版が同じことを確かめる
         run: |
           for name in css elements vite; do
@@ -35,16 +36,24 @@ jobs:
               exit 1
             fi
           done
-      - run: vp -C packages/vite pack
-      - run: vp check
-      - run: vp exec --filter @shimon-ch/vhtml-elements --fail-if-no-match playwright install --with-deps chromium
-      - run: vp run -r test
-      # workspace:* を実際の版に書き換えるため、npm ではなく vp（pnpm）で包む
+      # workspace:* と publishConfig.exports を書き換えるため、npm ではなく vp（pnpm）で包む
       - name: 包む
         run: |
           for name in css elements vite; do
             (cd "packages/$name" && vp pm pack --pack-destination "$RUNNER_TEMP/packages")
           done
+      # リポジトリの中のテストはソースを読むので、包みの中身はここで確かめる（ADR-0040）。
+      # 各パッケージを包みの中身だけに置き換えても、見本サイトのビルドの出力が 1 バイトも変わらないこと
+      - name: 包みから見本サイトを作り、ソースから作ったものと比べる
+        run: |
+          vp -C apps/site build
+          mv apps/site/dist "$RUNNER_TEMP/from-source"
+          for name in css elements vite; do
+            find "packages/$name" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -r {} +
+            tar -xzf "$RUNNER_TEMP/packages/shimon-ch-vhtml-$name-"*.tgz -C "packages/$name" --strip-components=1
+          done
+          vp -C apps/site build
+          diff -r "$RUNNER_TEMP/from-source" apps/site/dist
       - uses: actions/upload-artifact@v7
         with:
           name: packages
