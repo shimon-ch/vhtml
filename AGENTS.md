@@ -80,4 +80,4 @@ HTML と CSS がすでに持つ力で UI を作り、何度も使えるように
 | 使い方 | 各パッケージの `README.md` |
 | 変更の手順と約束 | このファイル。`CLAUDE.md` はこのファイルを読み込むだけにする（ADR-0039） |
 
-コンポーネントを足すときは、`index.html`、`spec.md`（仕様 4 項。ADR-0004）、JS なしのテスト、APG（ARIA Authoring Practices Guide）のキーボード操作のテストを揃える。`index.css` と `index.js` は、`base.css` とネイティブの振る舞いで足りないときだけ足す。
+コンポーネントを足すときは、`index.html`、`spec.md`（仕様 4 項。ADR-0004）、JS なしのテスト、APG（ARIA Authoring Practices Guide）のキーボード操作のテストを揃える。どのコンポーネントにも共通の約束は、`packages/elements/tests/conventions.test.ts` が確かめる（ADR-0042）。`index.css` と `index.js` は、`base.css` とネイティブの振る舞いで足りないときだけ足す。

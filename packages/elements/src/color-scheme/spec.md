@@ -144,4 +144,4 @@ APG は「グループ名を必ず与える」ことを求めている。`<legen
 
 ## 固有資産
 
-`index.css` と `index.js` の 2 つ。バイト数の上限は `color-scheme.test.ts` に定数として書き、テストで検査する（ADR-0021）。
+`index.css` と `index.js` の 2 つ。縮小後のバイト数の上限は `tests/conventions.test.ts` に書く（ADR-0021 / ADR-0042）。
