@@ -21,13 +21,6 @@ export const isInertTemplate = (node: Node): boolean =>
   isTemplate(node) && !["if", "each", "html"].some((name) => getAttr(node, name) !== undefined);
 
 /**
- * `html` を持ち `each` を持たない `<template>`。描画で `html` の値に置き換わり、中身は捨てられる（ADR-0033）。
- * 型の絞り込みはしない。偽のときに `<template>` でないとは言えないため。
- */
-export const discardsContent = (node: Node): boolean =>
-  isTemplate(node) && getAttr(node, "html") !== undefined && getAttr(node, "each") === undefined;
-
-/**
  * 直列化で中身のテキストがエスケープされない要素（`<script>`、`<style>` など）。
  * 判定は parse5 の serialize と同じものを使う。`parse` と `serialize` の既定に合わせ、スクリプトは有効とみなす。
  */
@@ -114,6 +107,15 @@ export function registerSource(root: Node, path: string): void {
   if ("childNodes" in root) for (const child of root.childNodes) registerSource(child, path);
 }
 
+/** `root` とその子孫のすべてのノードを、`from` と同じ場所に書かれたものとして記録する。 */
+export function inheritSource(root: Node, from: Node): void {
+  const path = sourcePaths.get(from);
+  if (path !== undefined) sourcePaths.set(root, path);
+  root.sourceCodeLocation = from.sourceCodeLocation;
+  if (isTemplate(root)) inheritSource(root.content, from);
+  if ("childNodes" in root) for (const child of root.childNodes) inheritSource(child, from);
+}
+
 /** `node` を書いたファイルのパス。記録がなければ `fallback`。 */
 export function sourcePathOf(node: Node, fallback: string | undefined): string | undefined {
   return sourcePaths.get(node) ?? fallback;
@@ -194,29 +196,6 @@ export function findAllOutsideInertTemplates(
   match: (el: Element) => boolean,
 ): Element[] {
   return collect(root, match, isInertTemplate);
-}
-
-/**
- * 条件に合う要素を文書順に集める。中身が捨てられる `<template>`（`discardsContent`）の中身には入らず、
- * それ以外の `<template>`（素の `<template>` と `<template if/each>`）の中身には入る。
- * 素の `<template>`（`isInertTemplate`）の中では描画が行われず、`<template html>` の中身も出力に残るので、
- * 素の `<template>` の中身ではすべての `<template>` の中身に入る（`findAll`）。
- * 描画の前の木で、出力に残りうる要素をすべて探すときに使う。
- */
-export function findAllOutsideDiscardedContent(
-  root: ParentNode,
-  match: (el: Element) => boolean,
-): Element[] {
-  const found: Element[] = [];
-  walk(root, (el) => {
-    if (match(el)) found.push(el);
-    if (isTemplate(el) && isInertTemplate(el)) {
-      found.push(...findAll(el, match), ...findAll(el.content, match));
-      return false;
-    }
-    return discardsContent(el) ? false : undefined;
-  });
-  return found;
 }
 
 /**

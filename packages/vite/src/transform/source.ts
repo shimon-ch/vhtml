@@ -9,6 +9,7 @@ import {
   type DocumentFragment,
   type ParentNode,
 } from "./dom.ts";
+import { settleDirectives } from "./directive.ts";
 import { TemplateError } from "./types.ts";
 
 /**
@@ -97,6 +98,7 @@ function parseSource<T extends Document | DocumentFragment>(
   const marked = BRACE_REFERENCE.test(source) ? markBraces(source, opaqueRanges(parsed)) : source;
   const root = marked === source ? parsed : parseHtml(marked);
   if (path !== undefined) registerSource(root, path);
+  settleDirectives(root, path);
   return root;
 }
 

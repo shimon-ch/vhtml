@@ -1,8 +1,8 @@
 import {
   appendToHead,
   detachWithIndent,
+  findAll,
   findAllInDocumentTree,
-  findAllOutsideDiscardedContent,
   findFirst,
   getAttr,
   lineOf,
@@ -163,8 +163,6 @@ async function settle(resolve: () => Promise<string | null>): Promise<Resolution
  * `resolveAsset` にはパスの部分だけを、文字参照で書いた波括弧を `{` と `}` に戻して渡す（`unmarkBraces`）。
  * 返った URL は、`{{` か `}}` を含めば波括弧を区切りとみなさない文字にし（`markValueBraces`。ADR-0035）、`?` か `#` から後ろを付け直す（`attachSuffix`）。
  * 素の `<template>`（`<template shadowrootmode>` を含む）の中身も、`<template if/each>` の中身も解決する（ADR-0024）。
- * `html` を持ち `each` を持たない `<template>` の中身は、描画で捨てられるので解決しない。
- * ただし素の `<template>` の中の `<template html>` は描画されず中身が残るので、その中身は解決する（`findAllOutsideDiscardedContent`）。
  * すべての指定子の解決を並べて待ち、その後で文書順に書き換える。同じ指定子の解決を 1 回にまとめるのは `resolveAsset` の控えに任せる。
  * 文書順で最初に解決できなかった要素について、`resolveAsset` が null を返したら、`fromPath` とその要素の行を添えて `TemplateError` を投げる（ADR-0034）。
  * `resolveAsset` が例外を投げたら、`resolutionError` の `TemplateError` を投げる。
@@ -174,15 +172,13 @@ export async function resolveAssetUrls(
   fromPath: string,
   resolveAsset: NonNullable<TransformOptions["resolveAsset"]>,
 ): Promise<void> {
-  const targets = findAllOutsideDiscardedContent(root, (e) => assetRef(e) !== undefined).flatMap(
-    (el) => {
-      const ref = assetRef(el);
-      if (ref === undefined) return [];
-      const { path, suffix } = splitSpecifier(ref.url);
-      if (!isFileSpecifier(path)) return [];
-      return [{ el, attr: ref.attr, specifier: unmarkBraces(path), suffix }];
-    },
-  );
+  const targets = findAll(root, (e) => assetRef(e) !== undefined).flatMap((el) => {
+    const ref = assetRef(el);
+    if (ref === undefined) return [];
+    const { path, suffix } = splitSpecifier(ref.url);
+    if (!isFileSpecifier(path)) return [];
+    return [{ el, attr: ref.attr, specifier: unmarkBraces(path), suffix }];
+  });
   const resolved = await Promise.all(
     targets.map(async (target) => ({
       ...target,

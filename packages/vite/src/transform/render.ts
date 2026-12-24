@@ -3,9 +3,9 @@ import {
   append,
   childrenOf,
   cloneNode,
-  discardsContent,
   getAttr,
   hasRawText,
+  inheritSource,
   isElement,
   isInertTemplate,
   isTemplate,
@@ -21,13 +21,13 @@ import {
 } from "./dom.ts";
 import { evaluate, Scope, stringify } from "./evaluator.ts";
 import { ExpressionSyntaxError, parseExpression, pathHeads, type Expr } from "./parser.ts";
+import { splitEach } from "./directive.ts";
 import { unmarkBraces } from "./source.ts";
 import { TemplateError } from "./types.ts";
 
 const INTERPOLATION = /\{\{\s*([\s\S]*?)\s*\}\}/g;
 /** 値の先頭の `{{ }}`。末尾に `$` を付けると `{{ a }}{{ b }}` 全体と一致してしまうため、値全体との一致は長さで確かめる。 */
 const LEADING_INTERPOLATION = /^\{\{\s*([\s\S]*?)\s*\}\}/;
-const EACH = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s+of\s+([\s\S]+)$/;
 
 /** 式の文字列（文字参照の波括弧を戻した後）から、その構文木を引く控え。 */
 export type ExpressionCache = Map<string, Expr>;
@@ -166,29 +166,12 @@ function renderDirective(el: Template, scope: Scope, ctx: RenderContext): void {
     // 文脈つきで解析する。`<table>` の中の `<tr>` のように、親によって解析結果が変わるため
     const fragment =
       parent && isElement(parent) ? parseFragment(parent, raw, {}) : parseFragment(raw);
+    inheritSource(fragment, el);
     replaceWith(el, childrenOf(fragment));
     return;
   }
   render(el.content, scope, ctx);
   replaceWith(el, childrenOf(el.content));
-}
-
-/** `each` の値を、導入する変数名と対象の式に分ける。形が違えば `TemplateError` にする。 */
-function splitEach(
-  el: Template,
-  source: string,
-  path: string | undefined,
-): { name: string; listSource: string } {
-  const match = EACH.exec(source);
-  if (!match) {
-    throw new TemplateError(
-      `each は「item of items」の形で書く: ${source}`,
-      sourcePathOf(el, path),
-      lineOf(el),
-    );
-  }
-  const [, name, listSource] = match;
-  return { name: name!, listSource: listSource! };
 }
 
 function renderEach(el: Template, source: string, scope: Scope, ctx: RenderContext): ChildNode[] {
@@ -216,7 +199,6 @@ function renderEach(el: Template, source: string, scope: Scope, ctx: RenderConte
  * `root` を `render` したときに式として構文解析される箇所から、パスの先頭の名前を集める（ADR-0033）。
  * 評価されない分岐（偽の `if`、空の `each`、`||` の評価されない側など）の式も数える。
  * `<template if/each/html>` は `if` と `each` の `of` の右辺と `html` の式を数え、中身にも入る。
- * ただし `html` を持ち `each` を持たない `<template>`（`discardsContent`）の中身には入らない。描画で `html` の値に置き換わり、中身は捨てられるため。
  * `each` が導入する変数名も、中身の式に現れれば数える。
  * 素の `<template>` の中身と生テキスト要素の中身は `render` が展開しないので数えない。それらの要素自身の属性は数える。
  * 構文の誤りは `render` と同じパスと行の `TemplateError` にする。
@@ -243,7 +225,7 @@ export function referencedNames(root: ParentNode, ctx: RenderContext): Set<strin
           add(splitEach(child, each, ctx.path).listSource, child, lineOf(child));
         const html = getAttr(child, "html");
         if (html !== undefined) add(html, child, lineOf(child));
-        if (!discardsContent(child)) visit(child.content);
+        visit(child.content);
       } else if (isElement(child)) {
         for (const attr of child.attrs) addInterpolations(attr.value, child);
         if (!isTemplate(child) && !hasRawText(child)) visit(child);
