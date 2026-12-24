@@ -5,7 +5,6 @@ import {
   cloneFragment,
   hasRawText,
   isElement,
-  isTemplate,
   isText,
   type Attribute,
   type ChildNode,
@@ -99,10 +98,10 @@ function renderDirective(directive: Directive, scope: Scope): ChildNode[] {
   }
 }
 
-/** 子の中の式を評価する要素か。素の `<template>`（ADR-0023）と生テキスト要素（ADR-0033）は外れる。 */
-const rendersChildren = (el: Element): boolean => !isTemplate(el) && !hasRawText(el);
-
-/** `root` の中の `{{ }}` と `<template if/each/html>` を評価し、その結果に木を書き換える。 */
+/**
+ * `root` の中の `{{ }}` と `<template if/each/html>` を評価し、その結果に木を書き換える。
+ * 生テキスト要素の中（ADR-0033）と、素の `<template>` の中身（ADR-0023。子ではなく `content` にある）は評価しない。
+ */
 export function render(root: ParentNode, scope: Scope): void {
   for (const node of childrenOf(root)) {
     const directive = directiveOf(node);
@@ -112,7 +111,7 @@ export function render(root: ParentNode, scope: Scope): void {
       node.value = valuesIn(node, node.value, scope).map(stringify).join("");
     } else if (isElement(node)) {
       node.attrs = node.attrs.flatMap((attr) => renderAttribute(node, attr, scope));
-      if (rendersChildren(node)) render(node, scope);
+      if (!hasRawText(node)) render(node, scope);
     }
   }
 }
@@ -133,7 +132,7 @@ function expressionsIn(root: ParentNode): Expr[] {
     if (!isElement(node)) return [];
     return [
       ...node.attrs.flatMap((attr) => expressionsInText(node, attr.value)),
-      ...(rendersChildren(node) ? expressionsIn(node) : []),
+      ...(hasRawText(node) ? [] : expressionsIn(node)),
     ];
   });
 }

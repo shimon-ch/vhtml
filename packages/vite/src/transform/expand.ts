@@ -4,7 +4,6 @@ import {
   childrenOf,
   cloneFragment,
   isElement,
-  isTemplate,
   mergeAttr,
   setAttr,
   type ChildNode,
@@ -42,7 +41,7 @@ type FindComponent = (name: string) => Promise<Component | undefined>;
 const PREFIX = "vhtml-";
 
 /**
- * `root` の中の `vhtml-*` の参照を、コンポーネントの中身に置き換える（ADR-0010）。
+ * `root` の中の `vhtml-*` の参照を、コンポーネントの中身に置き換える（ADR-0010）。残っている `<template>` の中身は探さない。
  * `ancestors` は展開中のコンポーネントの名前。同じ名前の要素は Custom Element とみなして残し、循環も止める（ADR-0023）。
  */
 export async function expandReferences(
@@ -51,7 +50,7 @@ export async function expandReferences(
   ancestors: readonly string[] = [],
 ): Promise<void> {
   for (const el of childrenOf(root)) {
-    if (!isElement(el) || isTemplate(el)) continue;
+    if (!isElement(el)) continue;
     await expandReferences(el, find, ancestors);
     const name = el.tagName.startsWith(PREFIX) ? el.tagName.slice(PREFIX.length) : "";
     if (name === "" || ancestors.includes(name)) continue;
