@@ -164,6 +164,14 @@ describe("JS が足す強化", () => {
     expect(radioOf("system").checked).toBe(true);
     expect(scheme()).toBe("light dark");
   });
+
+  test("保存された値に合うラジオがなければ、テンプレートの既定（system）のまま", async () => {
+    localStorage.setItem(KEY, "sepia");
+    render(await expand(usage));
+    await loadDefinition(5);
+    expect(radioOf("system").checked).toBe(true);
+    expect(scheme()).toBe("light dark");
+  });
 });
 
 describe("Web Vitals（ADR-0021）", () => {
