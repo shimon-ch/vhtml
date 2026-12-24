@@ -1,7 +1,18 @@
 {
   "name": "@shimon-ch/vhtml-vite",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Vite plugin that expands vhtml templates and aggregates their assets at build time.",
+  "keywords": [
+    "components",
+    "html",
+    "static-site",
+    "templates",
+    "vite-plugin"
+  ],
+  "homepage": "https://shimon-ch.github.io/vhtml/",
+  "bugs": {
+    "url": "https://github.com/shimon-ch/vhtml/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -23,7 +34,8 @@
     "build": "vp pack",
     "dev": "vp pack --watch",
     "test": "vp test",
-    "check": "vp check"
+    "check": "vp check",
+    "prepack": "vp pack"
   },
   "dependencies": {
     "parse5": "catalog:"

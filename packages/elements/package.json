@@ -1,7 +1,19 @@
 {
   "name": "@shimon-ch/vhtml-elements",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Native-first components. Templates, their CSS, and JS only where APG requires it.",
+  "keywords": [
+    "accessibility",
+    "components",
+    "dialog",
+    "html",
+    "native",
+    "popover"
+  ],
+  "homepage": "https://shimon-ch.github.io/vhtml/",
+  "bugs": {
+    "url": "https://github.com/shimon-ch/vhtml/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,7 +21,8 @@
     "directory": "packages/elements"
   },
   "files": [
-    "src"
+    "src",
+    "!src/**/*.test.ts"
   ],
   "type": "module",
   "exports": {

@@ -2,6 +2,12 @@
 
 class なしで使える CSS。正しい HTML を書けばそのまま整う。
 
+## 入れる
+
+```sh
+npm install @shimon-ch/vhtml-css
+```
+
 ## 使い方
 
 ```html
@@ -58,3 +64,7 @@ class なしで使える CSS。正しい HTML を書けばそのまま整う。
 | `--vhtml-font` | `system-ui, sans-serif` |
 | `--vhtml-font-size` | `1rem` |
 | `--vhtml-line-height` | `1.6` |
+
+## ライセンス
+
+MIT

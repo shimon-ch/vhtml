@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <link rel="layout" href="/src/layouts/base.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dialog — vhtml</title>
+    <meta
+      name="description"
+      content="@shimon-ch/vhtml-elements の dialog。Invoker Commands で開閉するモーダルダイアログ"
+    />
+  </head>
+  <body>
+    <vhtml-site-nav slot="nav" current="dialog" base="{{ base }}"></vhtml-site-nav>
+    <h1>dialog</h1>
+    <p>
+      モーダルのダイアログ。ネイティブの <code>&lt;dialog&gt;</code> を <code>commandfor</code> と
+      <code>command</code> で開閉する。JS は使わない。
+    </p>
+    <h2>見本</h2>
+    <button type="button" commandfor="notice" command="show-modal">お知らせを開く</button>
+    <vhtml-dialog id="notice">
+      <span slot="title">お知らせ</span>
+      <p>開いている間、背後のページは操作できない。</p>
+    </vhtml-dialog>
+    <h2>使い方</h2>
+    <p>開くボタンは標準の属性で書き、<code>id</code> でダイアログを指す。</p>
+    <pre><code>&lt;button type="button" commandfor="notice" command="show-modal"&gt;お知らせを開く&lt;/button&gt;
+&lt;vhtml-dialog id="notice"&gt;
+  &lt;span slot="title"&gt;お知らせ&lt;/span&gt;
+  &lt;p&gt;開いている間、背後のページは操作できない。&lt;/p&gt;
+&lt;/vhtml-dialog&gt;</code></pre>
+    <p>
+      引数と、使う側が守ることは<a
+        href="https://github.com/shimon-ch/vhtml/blob/main/packages/elements/src/dialog/spec.md"
+        >仕様</a
+      >にある。
+    </p>
+  </body>
+</html>

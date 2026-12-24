@@ -42,3 +42,4 @@
 | [0035](./0035-literal-braces-and-error-paths.md) | 文字参照で書いた波括弧は `{{ }}` の区切りにしない。エラーはノードを書いたファイルと行で報告する（0012 / 0023 を補う） |
 | [0036](./0036-rename-to-vhtml.md) | 名前を vhtml にし、パッケージは個人スコープ `@shimon-ch` の下に置く（0001 / 0015 / 0028 の一部を置換） |
 | [0037](./0037-ci-setup-vp.md) | CI は setup-vp で Vite+ を用意し、pnpm を直接使わない（0007 を補う） |
+| [0038](./0038-publish-to-npm.md) | npm に 0.1.0 を公開し、以後は Trusted Publishing で出す（0027 を置換） |

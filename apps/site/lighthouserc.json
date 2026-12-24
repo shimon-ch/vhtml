@@ -2,7 +2,14 @@
   "ci": {
     "collect": {
       "staticDistDir": "apps/site/dist",
-      "url": ["/vhtml/index.html", "/vhtml/pages/css.html", "/vhtml/pages/color-scheme.html"]
+      "url": [
+        "/vhtml/index.html",
+        "/vhtml/pages/css.html",
+        "/vhtml/pages/accordion.html",
+        "/vhtml/pages/dialog.html",
+        "/vhtml/pages/popover.html",
+        "/vhtml/pages/color-scheme.html"
+      ]
     },
     "assert": {
       "assertions": {

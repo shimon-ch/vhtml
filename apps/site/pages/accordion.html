@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <link rel="layout" href="/src/layouts/base.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>accordion — vhtml</title>
+    <meta
+      name="description"
+      content="@shimon-ch/vhtml-elements の accordion。details 要素だけで開閉と排他ができる"
+    />
+  </head>
+  <body>
+    <vhtml-site-nav slot="nav" current="accordion" base="{{ base }}"></vhtml-site-nav>
+    <h1>accordion</h1>
+    <p>
+      見出しを選んで内容を開閉する要素。<code>&lt;details&gt;</code> に展開され、同じ
+      <code>name</code> の項目は 1 つだけ開く。JS は使わない。
+    </p>
+    <h2>見本</h2>
+    <vhtml-accordion name="faq" open>
+      <h3 slot="summary">JS は要るか</h3>
+      <p>要らない。開閉も排他もブラウザが行う。</p>
+    </vhtml-accordion>
+    <vhtml-accordion name="faq">
+      <h3 slot="summary">独立に開閉させるには</h3>
+      <p><code>name</code> を書かない。</p>
+    </vhtml-accordion>
+    <h2>使い方</h2>
+    <pre><code>&lt;vhtml-accordion name="faq" open&gt;
+  &lt;h3 slot="summary"&gt;JS は要るか&lt;/h3&gt;
+  &lt;p&gt;要らない。開閉も排他もブラウザが行う。&lt;/p&gt;
+&lt;/vhtml-accordion&gt;
+&lt;vhtml-accordion name="faq"&gt;
+  &lt;h3 slot="summary"&gt;独立に開閉させるには&lt;/h3&gt;
+  &lt;p&gt;&lt;code&gt;name&lt;/code&gt; を書かない。&lt;/p&gt;
+&lt;/vhtml-accordion&gt;</code></pre>
+    <p>
+      引数と、使う側が守ることは<a
+        href="https://github.com/shimon-ch/vhtml/blob/main/packages/elements/src/accordion/spec.md"
+        >仕様</a
+      >にある。
+    </p>
+  </body>
+</html>
