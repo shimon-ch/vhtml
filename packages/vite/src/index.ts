@@ -1,12 +1,7 @@
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
-import { assetUrl, pageFileOf } from "./paths.ts";
-import {
-  resolveAssetFile,
-  resolveLayoutFile,
-  resolveTemplate,
-  type ResolvePackage,
-} from "./resolve.ts";
+import { assetUrl, layoutFileOf, pageFileOf, templateFilesOf } from "./paths.ts";
+import { assetFileOf, isFile, readIfExists, type ResolvePackage } from "./resolve.ts";
 import { transform, type TemplateSource } from "./transform/index.ts";
 
 export { TemplateError, transform } from "./transform/index.ts";
@@ -23,8 +18,13 @@ export interface VhtmlOptions {
 /** vhtml の Vite プラグイン。純粋な関数 `transform` に、ファイルと Vite の設定をつなぐ（ADR-0020）。 */
 export function vhtml(options: VhtmlOptions): Plugin {
   let config: ResolvedConfig;
+  let roots: string[];
   let resolvePackage: ResolvePackage;
-  /** 開発サーバーで読んだテンプレートとレイアウト。資産は、Vite の HMR が差し替えるので加えない */
+  /**
+   * 変わったら、ページを変換し直すファイル。
+   * 探したテンプレートとレイアウトを、なかったものも含めて入れる。後から作られると、変換の結果が変わるため。
+   * 資産は、なかったものだけを入れる。あるものは Vite が見張る。
+   */
   const watched = new Set<string>();
   /** 表示した一覧。開発サーバーは同じページを何度も変換するので、同じ一覧は 1 回だけ出す */
   const logged = new Set<string>();
@@ -33,40 +33,55 @@ export function vhtml(options: VhtmlOptions): Plugin {
     name: "vhtml",
     configResolved(resolved) {
       config = resolved;
+      roots = options.roots.map((dir) => path.resolve(resolved.root, dir));
       // 代わりとされる `createIdResolver` は、ビルドの `transformIndexHtml` から得られない環境を引数に求める（ADR-0034）
       // oxlint-disable-next-line typescript/no-deprecated
       resolvePackage = resolved.createResolver();
     },
+    configureServer({ watcher }) {
+      // Vite は root の中しか見張らない。外の探索先に作られたテンプレートにも気づけるようにする
+      watcher.add(roots);
+    },
     hotUpdate({ file }) {
       const { environment } = this;
-      if (environment.name === "client" && watched.has(path.normalize(file))) {
+      // 知らせたら外す。読み込み直したページを変換するときに、また入る
+      if (environment.name === "client" && watched.delete(path.normalize(file))) {
         environment.hot.send({ type: "full-reload" });
       }
+    },
+    buildEnd() {
+      // `vite build --watch` が見張るのは、モジュールだけ。テンプレートも見張らせる
+      if (config.command === "build") for (const file of watched) this.addWatchFile(file);
     },
     transformIndexHtml: {
       order: "pre",
       async handler(source, { filename, server }) {
         const { root } = config;
-        const roots = options.roots.map((dir) => path.resolve(root, dir));
         const page = pageFileOf(filename, root);
-        // 読んだ時点で見張る。変換に失敗したときも、直せばページが読み込み直される
-        const watch = (found: TemplateSource | null): TemplateSource | null => {
-          if (server && found && !watched.has(found.path)) {
-            watched.add(found.path);
-            server.watcher.add(found.path);
+        /** `files` のうち、最初にあるファイルを読む。 */
+        const readFirst = async (files: readonly string[]): Promise<TemplateSource | null> => {
+          for (const file of files) {
+            watched.add(file);
+            const found = await readIfExists(file);
+            if (found === null) continue;
+            // レイアウトは、探索先と root の外にも置ける
+            server?.watcher.add(file);
+            return found;
           }
-          return found;
+          return null;
         };
 
         const { html, layouts, resolved } = await transform(source, {
           path: page,
           data: options.data,
-          resolve: async (name) => watch(await resolveTemplate(roots, name)),
-          resolveLayout: async (href, fromPath = page) =>
-            watch(await resolveLayoutFile(root, fromPath, href)),
+          resolve: (name) => readFirst(templateFilesOf(roots, name)),
+          resolveLayout: (href, fromPath = page) => readFirst([layoutFileOf(href, fromPath, root)]),
           resolveAsset: async (specifier, fromPath) => {
-            const file = await resolveAssetFile(fromPath, specifier, resolvePackage);
-            return file === null ? null : assetUrl(file, page, config);
+            const file = await assetFileOf(specifier, fromPath, resolvePackage);
+            if (file === null) return null;
+            if (await isFile(file)) return assetUrl(file, page, config);
+            watched.add(file);
+            return null;
           },
         });
 

@@ -17,6 +17,14 @@ export function pageFileOf(filename: string, root: string): string {
   return isDirectory ? path.join(filename, "index.html") : filename;
 }
 
+/** テンプレートを探すファイルを、探す順に並べる。探索先は先頭優先で、その中では `<名前>.html`、`<名前>/index.html` の順。 */
+export const templateFilesOf = (roots: readonly string[], name: string): string[] =>
+  roots.flatMap((root) => [path.join(root, `${name}.html`), path.join(root, name, "index.html")]);
+
+/** `<link rel="layout">` の `href` が指すファイル。`/` で始まれば Vite の root、それ以外は書いたファイルの位置を基準にする。 */
+export const layoutFileOf = (href: string, fromPath: string, root: string): string =>
+  href.startsWith("/") ? path.join(root, href) : path.resolve(path.dirname(fromPath), href);
+
 /**
  * 資産のファイルを、ページに書く URL にする（ADR-0034）。`base` は Vite が付ける。
  *

@@ -228,29 +228,76 @@ test("ビルドでは、root の中と外のテンプレートの資産 5 種が
   }
 });
 
-test("開発サーバーは、読んだテンプレートが変わるとページを読み込み直させる。変換に失敗したときも、直せば読み込み直させる", async () => {
+test("vite build --watch は、テンプレートが変わるとビルドし直す", async () => {
   await using dir = await project({
-    "site/index.html": "",
-    "lib/badge.html": "<span>{{ }}</span>",
+    "index.html": doc("<vhtml-x></vhtml-x>"),
+    "components/x.html": "<i>1</i>",
   });
-  const server = await createServer({
-    root: path.join(dir.path, "site"),
+  const watcher = await build({
+    root: dir.path,
     configFile: false,
     logLevel: "silent",
-    server: { middlewareMode: true, ws: false },
-    plugins: [vhtml({ roots: ["../lib"] })],
+    plugins: [vhtml({ roots: ["components"] })],
+    build: { watch: {} },
   });
-  onTestFinished(() => server.close());
-  const send = vi.spyOn(server.environments.client.hot, "send");
-  const template = path.join(dir.path, "lib/badge.html");
-  const html = "<vhtml-badge></vhtml-badge>";
-
-  await expect(server.transformIndexHtml("/", html)).rejects.toThrow(`${template}:1: 式が空`);
+  if (!("close" in watcher)) throw new Error("見張りが始まっていない");
+  onTestFinished(() => watcher.close());
+  const written = (): Promise<string> => readFile(path.join(dir.path, "dist/index.html"), "utf8");
   await vi.waitFor(async () => {
-    await writeFile(template, "<span>ok</span>");
-    expect(send).toHaveBeenCalledWith({ type: "full-reload" });
+    expect(await written()).toContain("1</i>");
   });
-  expect(await server.transformIndexHtml("/", html)).toContain(
-    '<span data-vhtml="badge">ok</span>',
-  );
+  await writeFile(path.join(dir.path, "components/x.html"), "<i>2</i>");
+  await vi.waitFor(async () => {
+    expect(await written()).toContain("2</i>");
+  });
 });
+
+test.for([
+  ["書いたものを直す", "lib/x.html", "<i>{{ }}</i>", "<i>ok</i>", "式が空"],
+  [
+    "後から作る",
+    "lib/x/index.html",
+    undefined,
+    "<i>ok</i>",
+    "<vhtml-x> のテンプレートが見つからない",
+  ],
+  [
+    "root の中に、後から作る",
+    "site/components/x.html",
+    undefined,
+    "<i>ok</i>",
+    "<vhtml-x> のテンプレートが見つからない",
+  ],
+  ["資産を後から作る", "lib/x.css", undefined, "", "資産 ../x.css が見つからない"],
+] as const)(
+  "開発サーバーは、変換の誤りが直ると、ページを読み込み直させる（%s）",
+  async ([name, file, before, after, message]) => {
+    const files = {
+      "site/index.html": "",
+      "lib/y.html": "",
+      ...(name === "資産を後から作る" && {
+        "lib/x/index.html": '<link rel="stylesheet" href="../x.css"><i>ok</i>',
+      }),
+      ...(before !== undefined && { [file]: before }),
+    };
+    await using dir = await project(files);
+    const server = await createServer({
+      root: path.join(dir.path, "site"),
+      configFile: false,
+      logLevel: "silent",
+      server: { middlewareMode: true, ws: false },
+      plugins: [vhtml({ roots: ["components", "../lib"] })],
+    });
+    onTestFinished(() => server.close());
+    const send = vi.spyOn(server.environments.client.hot, "send");
+    const html = "<vhtml-x></vhtml-x>";
+
+    await expect(server.transformIndexHtml("/", html)).rejects.toThrow(message);
+    await mkdir(path.dirname(path.join(dir.path, file)), { recursive: true });
+    await vi.waitFor(async () => {
+      await writeFile(path.join(dir.path, file), after);
+      expect(send).toHaveBeenCalledWith({ type: "full-reload" });
+    });
+    expect(await server.transformIndexHtml("/", html)).toContain('<i data-vhtml="x">ok</i>');
+  },
+);
