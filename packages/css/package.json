@@ -33,6 +33,7 @@
     "test": "vp test"
   },
   "devDependencies": {
+    "lightningcss": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   }
