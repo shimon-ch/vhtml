@@ -2,9 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    dts: {
-      generator: "tsrs",
-    },
+    dts: { generator: "oxc" },
     exports: { devExports: true },
   },
   lint: {},
