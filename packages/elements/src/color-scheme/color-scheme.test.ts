@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, render, settled } from "../../tests/browser.ts";
+import { page, server, userEvent } from "vite-plus/test/browser";
+import { layoutShiftDuring, measuresLayoutShift, render, settled } from "../../tests/browser.ts";
 import "./index.css";
 
 const usage = "<vhtml-color-scheme></vhtml-color-scheme>";
@@ -40,16 +40,30 @@ describe("JS なしで到達できる状態", () => {
   });
 });
 
-test("APG: Tab で選択中のラジオへ移り、矢印キーで選択が隣へ移る", async () => {
-  await render(usage);
-  await userEvent.tab();
-  await expect.element(system).toHaveFocus();
-  await userEvent.keyboard("{ArrowDown}");
-  await expect.element(light).toHaveFocus();
-  await expect.element(light).toBeChecked();
-  await userEvent.keyboard("{ArrowUp}{ArrowUp}");
-  await expect.element(dark).toHaveFocus();
-  expect(scheme()).toBe("dark");
+describe("APG（Radio Group）", () => {
+  test("Tab で選択中のラジオへ移り、矢印キーで選択が隣へ移る", async () => {
+    await render(usage);
+    await userEvent.tab();
+    await expect.element(system).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(light).toHaveFocus();
+    await expect.element(light).toBeChecked();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(dark).toHaveFocus();
+    expect(scheme()).toBe("dark");
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.element(light).toHaveFocus();
+    expect(scheme()).toBe("light");
+  });
+
+  test("端で矢印キーを押すと反対の端へ移る。WebKit だけは端で止まる", async () => {
+    await render(usage);
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowUp}");
+    const last = server.browser === "webkit" ? system : dark;
+    await expect.element(last).toHaveFocus();
+    await expect.element(last).toBeChecked();
+  });
 });
 
 describe("JS が足す強化", () => {
@@ -97,14 +111,17 @@ describe("JS が足す強化", () => {
     expect(scheme()).toBe("dark");
   });
 
-  test("保存した選択が復元されるまでの、累積レイアウトシフトは 0（ADR-0021）", async () => {
-    localStorage.setItem(KEY, "dark");
-    const shift = await layoutShiftDuring(async () => {
-      await render(usage);
-      await settled();
-      await load();
-    });
-    expect(shift).toBe(0);
-    await expect.element(dark).toBeChecked();
-  });
+  test.runIf(measuresLayoutShift)(
+    "保存した選択が復元されるまでの、累積レイアウトシフトは 0（ADR-0021）",
+    async () => {
+      localStorage.setItem(KEY, "dark");
+      const shift = await layoutShiftDuring(async () => {
+        await render(usage);
+        await settled();
+        await load();
+      });
+      expect(shift).toBe(0);
+      await expect.element(dark).toBeChecked();
+    },
+  );
 });

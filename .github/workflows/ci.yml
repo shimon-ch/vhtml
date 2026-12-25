@@ -17,6 +17,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       # playwright は @shimon-ch/vhtml-elements の依存なので、その文脈で実行する。
-      # テストは画面を出さないので、画面を持たない Chromium だけを入れる
-      - run: vp exec --filter @shimon-ch/vhtml-elements --fail-if-no-match playwright install --with-deps --only-shell chromium
+      # 名前を渡さないと、テストで使う 3 つのブラウザがそろう（ADR-0044）。Chromium は画面を持たない版だけでよい
+      - run: vp exec --filter @shimon-ch/vhtml-elements --fail-if-no-match playwright install --with-deps --only-shell
       - run: vp run ready

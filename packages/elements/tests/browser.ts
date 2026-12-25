@@ -27,13 +27,16 @@ export function settled(): Promise<void> {
   });
 }
 
-/** Chromium だけが持つ記録で、TypeScript の DOM の型にはない。 */
+/** 累積レイアウトシフト（CLS）を測れるブラウザか。測れないブラウザでは、`layoutShiftDuring` がいつも 0 を返す。 */
+export const measuresLayoutShift = PerformanceObserver.supportedEntryTypes.includes("layout-shift");
+
+/** TypeScript の DOM の型にはない。 */
 declare class LayoutShift extends PerformanceEntry {
   readonly value: number;
 }
 
 /**
- * `change` の間に起きた、累積レイアウトシフト（CLS）を返す（ADR-0021）。`change` の中では操作をしない。
+ * `change` の間に起きた CLS を返す（ADR-0021）。`change` の中では操作をしない。
  * 操作から 0.5 秒以内のずれ（`hadRecentInput`）も数える。直前のテストの操作が残っていて、見逃すため。
  */
 export async function layoutShiftDuring(change: () => Promise<void>): Promise<number> {
