@@ -53,7 +53,7 @@ CSS をサイトのスタイルシートで読み込み、そのスタイルシ�
 | `<vhtml-popover>` | `popover` 属性の重ね表示 | なし |
 | `<vhtml-color-scheme>` | 配色を「自動 / 明 / 暗」から選ぶラジオグループ | 選択の保存だけ |
 
-引数、差し込み口、対応ブラウザ、使う側が守ることは、それぞれの `src/<名前>/spec.md` に書いてある（[GitHub で読む](https://github.com/shimon-ch/vhtml/tree/main/packages/elements/src)）。動く見本は[見本サイト](https://shimon-ch.github.io/vhtml/)にある。
+どれも、Chromium、Firefox、WebKit（Safari のエンジン）でテストしている。引数、差し込み口、対応ブラウザ、使う側が守ることは、それぞれの `src/<名前>/spec.md` に書いてある（[GitHub で読む](https://github.com/shimon-ch/vhtml/tree/main/packages/elements/src)）。動く見本は[見本サイト](https://shimon-ch.github.io/vhtml/)にある。
 
 ## ライセンス
 

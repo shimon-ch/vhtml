@@ -48,3 +48,4 @@
 | [0041](./0041-template-directives.md) | `<template>` の指示は解析の直後に確かめ、`<template html>` は値だけを出す（0012 / 0023 / 0033 を補い、0035 の一部を置換） |
 | [0042](./0042-shared-component-checks.md) | コンポーネントに共通の約束は、1 つのテストで確かめる（0004 / 0009 を補い、0021 の一部を置換） |
 | [0043](./0043-no-empty-motion-package.md) | 中身のない motion パッケージを消す（0006 / 0015 の一部を置換） |
+| [0044](./0044-test-in-three-engines.md) | コンポーネントのテストを Chromium、Firefox、WebKit で動かす（0009 を補う） |

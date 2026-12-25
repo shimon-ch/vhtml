@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, render } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render } from "../../tests/browser.ts";
 
 const faq = `
 <vhtml-accordion name="faq" open>
@@ -57,6 +57,6 @@ describe("見た目（base.css）", () => {
   });
 });
 
-test("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
+test.runIf(measuresLayoutShift)("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
   expect(await layoutShiftDuring(() => render(faq))).toBe(0);
 });

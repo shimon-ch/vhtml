@@ -13,7 +13,8 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            instances: [{ browser: "chromium" }],
+            // 3 つのブラウザで動かす（ADR-0044）
+            instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
             commands: {
               expand: (_context, html: string) => expand(html),
               wheel: ({ page }, deltaY: number) => page.mouse.wheel(0, deltaY),

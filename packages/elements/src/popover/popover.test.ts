@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, render } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render } from "../../tests/browser.ts";
 
 const tipFrom = (button: string): string => `
 <button type="button" ${button}>ヒント</button>
@@ -120,6 +120,6 @@ describe('対応ブラウザが足す強化（popover="hint"）', () => {
   });
 });
 
-test("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
+test.runIf(measuresLayoutShift)("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
   expect(await layoutShiftDuring(() => render(tipFrom('popovertarget="tip"')))).toBe(0);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { commands, page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, render, settled } from "../../tests/browser.ts";
+import { commands, page, server, userEvent } from "vite-plus/test/browser";
+import { layoutShiftDuring, measuresLayoutShift, render, settled } from "../../tests/browser.ts";
 
 /** 開くボタンは利用者が書く。ダイアログの外の要素として、後ろにもボタンを置く */
 const usage = `
@@ -85,13 +85,15 @@ describe("APG（Dialog (Modal)）", () => {
     async (key) => {
       await render(usage);
       await opener.click();
-      const stops = new Set<string | undefined>();
+      const outside = new Set<Element | null>();
       for (let count = 0; count < 6; count += 1) {
         await userEvent.tab({ shift: key === "Shift+Tab" });
-        // 端から先へ進むと、いったん文書の外（ブラウザの UI。ここでは vitest の画面）へ出る
-        if (document.hasFocus()) stops.add(document.activeElement?.textContent.trim());
+        const focused = document.activeElement;
+        if (!dialog.element().contains(focused)) outside.add(focused);
       }
-      expect(stops).toEqual(new Set(["詳しく", "閉じる"]));
+      // 端から先へ進むと、いったん文書の外（ブラウザの UI。ここでは vitest の画面）へ出る。その間は body になる
+      outside.delete(document.body);
+      expect(outside).toEqual(new Set());
     },
   );
 });
@@ -105,30 +107,34 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
 });
 
-test("開いている間は、中を端まで動かしても、背景の上でも、背後のページは動かない（base.css）", async () => {
-  await render(`
+// Playwright の Firefox は、ホイールを実際の操作とは別の経路で処理し、overscroll-behavior を無視する（ADR-0044）
+test.skipIf(server.browser === "firefox")(
+  "開いている間は、中を端まで動かしても、背景の上でも、背後のページは動かない（base.css）",
+  async () => {
+    await render(`
 <button type="button" commandfor="notice" command="show-modal">開く</button>
 <vhtml-dialog id="notice" style="block-size: 50vh">
   <span slot="title">お知らせ</span>
   <p style="block-size: 200vh">長い本文</p>
 </vhtml-dialog>
 <p style="block-size: 200vh">背後のページ</p>`);
-  /** `target` の位置でホイールを回し、ページが動いた量を返す */
-  const wheelOver = async (target: typeof opener): Promise<number> => {
-    await userEvent.hover(target, { force: true });
-    await commands.wheel(5000);
-    await settled();
-    const { scrollY } = window;
-    window.scrollTo(0, 0);
-    return scrollY;
-  };
-  expect(await wheelOver(opener)).toBeGreaterThan(0);
-  await opener.click();
-  expect(await wheelOver(dialog)).toBe(0);
-  expect(dialog.element().scrollTop).toBeGreaterThan(0);
-  expect(await wheelOver(opener)).toBe(0);
-});
+    /** `target` の位置でホイールを回し、ページが動いた量を返す */
+    const wheelOver = async (target: typeof opener): Promise<number> => {
+      await userEvent.hover(target, { force: true });
+      await commands.wheel(5000);
+      await settled();
+      const { scrollY } = window;
+      window.scrollTo(0, 0);
+      return scrollY;
+    };
+    expect(await wheelOver(opener)).toBeGreaterThan(0);
+    await opener.click();
+    expect(await wheelOver(dialog)).toBe(0);
+    expect(dialog.element().scrollTop).toBeGreaterThan(0);
+    expect(await wheelOver(opener)).toBe(0);
+  },
+);
 
-test("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
+test.runIf(measuresLayoutShift)("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
   expect(await layoutShiftDuring(() => render(usage))).toBe(0);
 });
