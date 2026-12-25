@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, xcode-27]
+        os: [xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     steps:
@@ -43,13 +43,15 @@ jobs:
         run: |
           sw_vers; uname -m; xcodebuild -version
           read -r udid name <<< "$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           found = []
           for key, devices in json.load(sys.stdin)["devices"].items():
-              if "iOS-" not in key: continue
-              version = tuple(int(part) for part in key.split("iOS-")[1].split("-"))
+              match = re.search(r"iOS-(\d+)-(\d+)", key)
+              names = [device["name"] for device in devices]
+              if names: print(key.split(".")[-1], names, file=sys.stderr)
+              if not match: continue
               for device in devices:
-                  if device["name"] in ("iPhone 17", "iPhone 17 Pro", "iPhone 18", "iPhone 18 Pro", "iPhone 16"): found.append((version, device["name"], device["udid"]))
+                  if re.fullmatch(r"iPhone 1[678]( Pro)?", device["name"]): found.append((tuple(map(int, match.groups())), device["name"], device["udid"]))
           found.sort()
           print(found[-1][2], found[-1][1], "iOS", ".".join(map(str, found[-1][0])))
           ')"
