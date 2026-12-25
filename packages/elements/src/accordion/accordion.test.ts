@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, measuresLayoutShift, render, pressTab } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render } from "../../tests/browser.ts";
 
 const faq = `
 <vhtml-accordion name="faq" open>
@@ -30,12 +30,12 @@ test("JS なし: はじめは open を書いた項目だけが開き、見出し
 
 test("APG: Tab で見出しから見出しへ移り、Enter と Space で開閉する", async () => {
   await render(faq);
-  await pressTab();
+  await userEvent.tab();
   await userEvent.keyboard("{Enter}");
   await expect.element(answer1).not.toBeVisible();
   await userEvent.keyboard("[Space]");
   await expect.element(answer1).toBeVisible();
-  await pressTab();
+  await userEvent.tab();
   await userEvent.keyboard("{Enter}");
   await expect.element(answer2).toBeVisible();
 });

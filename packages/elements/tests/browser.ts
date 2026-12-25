@@ -1,4 +1,4 @@
-import { commands, userEvent } from "vite-plus/test/browser";
+import { commands } from "vite-plus/test/browser";
 // elements は css に依存するので（docs/design.md）、いつも CSS を当てて確かめる。
 // 主エントリの指定子には拡張子がなく、`*.css` の型宣言が当たらないので、ファイル名まで書く。
 import "@shimon-ch/vhtml-css/vhtml.css";
@@ -10,7 +10,6 @@ declare module "vite-plus/test/browser" {
     expand: (html: string) => Promise<string>;
     /** いまのポインタの位置でホイールを回す。`userEvent.wheel` は、背景に覆われた要素の上では回せない */
     wheel: (deltaY: number) => Promise<void>;
-    pressAt: (x: number, y: number) => Promise<void>;
   }
 }
 
@@ -54,10 +53,4 @@ export async function layoutShiftDuring(change: () => Promise<void>): Promise<nu
   add(observer.takeRecords());
   observer.disconnect();
   return total;
-}
-
-/** 一時的な確認用。Safari の既定では Tab がリンクとボタンに止まらないので、Option+Tab を押す */
-export function pressTab({ shift = false } = {}): Promise<void> {
-  if (!navigator.vendor.startsWith("Apple")) return userEvent.tab({ shift });
-  return userEvent.keyboard(shift ? "{Alt>}{Shift>}{Tab}{/Shift}{/Alt}" : "{Alt>}{Tab}{/Alt}");
 }

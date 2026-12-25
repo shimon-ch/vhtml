@@ -6,13 +6,6 @@ html {
   background: var(--vhtml-bg);
   color: var(--vhtml-fg);
   -webkit-text-size-adjust: 100%;
-  /* スクロールバーが出ても消えても、本文を横へずらさない（ADR-0045） */
-  scrollbar-gutter: stable;
-}
-
-/* モーダルの間は、背後のページを動かさない（ADR-0045） */
-html:has(dialog:modal) {
-  overflow: hidden;
 }
 
 body {
@@ -326,8 +319,15 @@ dialog[open],
   }
 }
 
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+/* overscroll-behavior はスクロールコンテナにしか効かないので、overflow: hidden で ::backdrop をスクロールコンテナにする。 */
 dialog::backdrop {
   background: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
+  overflow: hidden;
+  overscroll-behavior: contain;
   transition:
     background 0.2s ease,
     overlay 0.2s allow-discrete,
