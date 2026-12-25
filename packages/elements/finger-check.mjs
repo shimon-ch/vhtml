@@ -3,6 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
+import { readPng } from "./png.mjs";
 import { expand } from "./tests/expand.ts";
 
 const [dist, out] = process.argv.slice(2);
@@ -101,7 +102,13 @@ const run = async (code) => {
 const go = async (path) => {
   await run(`setTimeout(() => { location.assign(${JSON.stringify(path)}); }, 30); 0`);
   const before = page;
-  await until(`${path} が開くの`, 40_000, () => poller && poller.page !== before && poller.at === path);
+  const opened = () => until(`${path} が開くの`, 20_000, () => poller && poller.page !== before && poller.at === path);
+  await opened().catch(async (error) => {
+    if (!mac) throw error;
+    say("開かないので、外から開き直す", path);
+    execFileSync("xcrun", ["simctl", "openurl", udid, `http://localhost:${port}${path}`], { stdio: "inherit" });
+    await opened();
+  });
   await wait(400);
 };
 
@@ -182,27 +189,44 @@ for (let i = 0; i < 4; i += 1) {
   shot(`calibrate-${i + 1}`);
 }
 
-const short = ({ ページ, 開いている数 }) => [ページ, 開いている数];
 const look = (scheme) => { if (mac) execFileSync("xcrun", ["simctl", "ui", udid, "appearance", scheme]); };
-// 開いたとき、閉じたとき、もう一度開いたときの、画面の上下の帯を撮る
-const cycle = async (name, path, opener, again) => {
+/** 画面を続けて撮り、[経った秒, 上の帯, ページ, 下の帯] の明るさ（0〜255）を読む */
+const bars = async (times) => {
+  const start = Date.now();
+  const seen = [];
+  for (let i = 0; i < times; i += 1) {
+    const at = ((Date.now() - start) / 1000).toFixed(1);
+    if (!mac) { seen.push(at); continue; }
+    execFileSync("xcrun", ["simctl", "io", udid, "screenshot", "--type=png", `${folder}/bars.png`], { stdio: "ignore" });
+    const { light } = readPng(`${folder}/bars.png`);
+    seen.push(`${at}s ${light(0.03, 0.05)}/${light(0.03, 0.55)}/${light(0.03, 0.985)}`);
+    await wait(300);
+  }
+  return seen.join("  ");
+};
+// 開いたとき、閉じたとき、そのあと指で払ったときの、画面の上下の帯の明るさを読む
+const cycle = async (name, path, opener, photo) => {
   await go(path);
   await run("scrollTo(0, 300); 0");
   await settled();
-  const seen = [];
-  const step = async (what, selector) => { await tap(selector); seen.push(short(await settled())); shot(`${name}-${what}`); };
-  await step("1-open", opener);
-  await step("2-closed", 'dialog button[command="close"]');
-  if (again) { await step("3-reopen", opener); await wait(1500); shot(`${name}-4-later`); await step("5-closed", 'dialog button[command="close"]'); }
+  const seen = { 閉じている: await bars(1) };
+  await tap(opener);
+  seen.開いた = await bars(3);
+  if (photo) shot(`${name}-open`);
+  await tap('dialog button[command="close"]');
+  seen.閉じた = await bars(4);
+  if (photo) shot(`${name}-closed`);
+  await drag(200, 500, -120);
+  seen.払った = await bars(1);
   say(name, seen);
 };
-await part("帯", async () => {
-  for (const rule of ["before", "after", "plain"]) await cycle(rule, `/test?rule=${rule}&dialog=short`, "#open", rule === "after");
-  await cycle("after-full", "/test?rule=after&dialog=full", "#open", false);
-  await cycle("after-site", "/vhtml/pages/dialog.html", 'button[command="show-modal"]', false);
+await part("慣らし", () => cycle("慣らし", "/test?rule=plain&dialog=short", "#open", false));
+for (const round of [1, 2, 3]) for (const rule of ["before", "low20", "plain", "low12", "after"]) await part(`${rule} ${round}`, () => cycle(`${rule} ${round}`, `/test?rule=${rule}&dialog=short`, "#open", round === 1 && rule !== "after"));
+await part("low20-full", () => cycle("low20-full", "/test?rule=low20&dialog=full", "#open", false));
+await part("low20-dark", async () => {
   look("dark");
   await wait(1500);
-  await cycle("after-dark", "/test?rule=after&dialog=short", "#open", false);
+  await cycle("low20-dark", "/test?rule=low20&dialog=short", "#open", true);
   look("light");
 });
 await gesture("done", 0, 0);

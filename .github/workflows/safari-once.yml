@@ -9,24 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - run: sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
-      - name: 開き終わりのちらつき
-        timeout-minutes: 7
-        working-directory: packages/elements
-        run: node glitch-check.mjs mac
-
   iphone:
     # Mac の実行機は空きが少ないので、2 種類に頼む
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27]
+        os: [macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     steps:
@@ -68,11 +56,6 @@ jobs:
         timeout-minutes: 12
         working-directory: packages/elements
         run: node finger-check.mjs ../../apps/site/dist "$RUNNER_TEMP/shot"
-      - name: 開き終わりのちらつき
-        if: always()
-        timeout-minutes: 6
-        working-directory: packages/elements
-        run: node glitch-check.mjs ios
       - name: 画面
         if: always()
         run: |
