@@ -1,0 +1,42 @@
+name: safari-once
+
+# 一時的な確認。出荷されている Safari で、コンポーネントのテストと見本サイトを 1 度だけ動かす。main には入れない
+on:
+  push:
+    branches: [claude/project-thread-c4zqup]
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: 版
+        run: |
+          sw_vers
+          safaridriver --version
+          sudo safaridriver --enable
+      - name: 公開している見本サイト
+        if: always()
+        timeout-minutes: 4
+        working-directory: packages/elements
+        run: node site-check.mjs https://shimon-ch.github.io/vhtml/ "$RUNNER_TEMP/shot"
+      - name: コンポーネントのテスト
+        if: always()
+        timeout-minutes: 6
+        working-directory: packages/elements
+        run: vp test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: safari
+          path: |
+            ${{ runner.temp }}/shot
+            packages/elements/.vitest
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3

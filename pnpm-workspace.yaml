@@ -16,3 +16,6 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+allowBuilds:
+  edgedriver: false
+  geckodriver: false

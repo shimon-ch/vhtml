@@ -45,6 +45,8 @@
     "playwright": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@vitest/browser-webdriverio": "5.0.0",
+    "webdriverio": "10.2.0"
   }
 }

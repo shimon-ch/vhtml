@@ -121,8 +121,7 @@ test.skipIf(server.browser === "firefox")(
 <p style="block-size: 200vh">背後のページ</p>`);
     /** `target` の位置でホイールを回し、ページが動いた量を返す */
     const wheelOver = async (target: typeof opener): Promise<number> => {
-      await userEvent.hover(target, { force: true });
-      await commands.wheel(5000);
+      await userEvent.wheel(target, { delta: { y: 5000 } });
       await settled();
       const { scrollY } = window;
       window.scrollTo(0, 0);
