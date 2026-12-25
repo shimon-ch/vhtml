@@ -115,7 +115,7 @@ APG には popover そのもののパターンがない。開閉は Disclosure �
 | Enter と Space で開閉する | Disclosure | `<button>` の既定の動作と、`popovertarget`（または `command="toggle-popover"`）の切り替え |
 | 開閉状態が支援技術に伝わる（`aria-expanded`） | Disclosure | ブラウザが開くボタンに展開状態を与える（HTML-AAM） |
 | Esc で閉じる | Dialog | auto 状態の popover の既定の動作 |
-| 閉じたら開いた要素へフォーカスが戻る | Dialog | 中にフォーカスがある状態で閉じると、ブラウザが開いたボタンへフォーカスを戻す。Safari でマウスや指を使って開いたときは戻らない（dialog の仕様書の「APG との対応」） |
+| 閉じたら開いた要素へフォーカスが戻る | Dialog | 中にフォーカスがある状態で閉じると、ブラウザが開いたボタンへフォーカスを戻す。Safari は、マウスで押したボタンにフォーカスを当てないので、そうして開いたときは戻らない（dialog の仕様書の「APG との対応」） |
 
 フォーカス順は次のとおり。
 
