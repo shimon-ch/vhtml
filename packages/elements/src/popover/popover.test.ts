@@ -107,7 +107,7 @@ describe('対応ブラウザが足す強化（popover="hint"）', () => {
     await expect.element(page.getByText("メニューの内容")).toBeVisible();
   });
 
-  test("外側を押しても、Esc でも閉じる", async () => {
+  test.runIf(Object.assign(document.createElement("div"), { popover: "hint" }).popover === "hint")("外側を押しても、Esc でも閉じる", async () => {
     await render(hint + outside);
     await opener.click();
     await expect.element(tip).toBeVisible();

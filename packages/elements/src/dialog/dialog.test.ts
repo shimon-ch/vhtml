@@ -16,6 +16,7 @@ const dialog = page.getByRole("dialog", { name: "お知らせ", includeHidden: t
 const link = dialog.getByRole("link", { name: "詳しく" });
 const close = dialog.getByRole("button", { name: "閉じる" });
 
+const apple = navigator.vendor.startsWith("Apple");
 const pressCenter = async (target: typeof opener): Promise<void> => {
   const box = target.element().getBoundingClientRect();
   await commands.pressAt(box.x + box.width / 2, box.y + box.height / 2);
@@ -57,6 +58,7 @@ test('参照タグに `closedby="any"` を書くと、外側を押しても閉�
   await settled();
   await expect.element(dialog).toBeVisible();
 
+  if (!("closedBy" in HTMLDialogElement.prototype)) return;
   await render(usage.replace('id="notice"', 'id="notice" closedby="any"'));
   await opener.click();
   await pressCenter(opener);
@@ -113,32 +115,47 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
 });
 
-// Playwright の Firefox は、ホイールを実際の操作とは別の経路で処理し、overscroll-behavior を無視する（ADR-0044）
-test.skipIf(server.browser === "firefox")(
-  "開いている間は、中を端まで動かしても、背景の上でも、背後のページは動かない（base.css）",
-  async () => {
-    await render(`
-<button type="button" commandfor="notice" command="show-modal">開く</button>
-<vhtml-dialog id="notice" style="block-size: 50vh">
-  <span slot="title">お知らせ</span>
-  <p style="block-size: 200vh">長い本文</p>
-</vhtml-dialog>
-<p style="block-size: 200vh">背後のページ</p>`);
-    /** `target` の位置でホイールを回し、ページが動いた量を返す */
-    const wheelOver = async (target: typeof opener): Promise<number> => {
-      await userEvent.wheel(target, { delta: { y: 5000 } });
-      await settled();
-      const { scrollY } = window;
-      window.scrollTo(0, 0);
-      return scrollY;
-    };
-    expect(await wheelOver(opener)).toBeGreaterThan(0);
-    await opener.click();
-    expect(await wheelOver(dialog)).toBe(0);
-    expect(dialog.element().scrollTop).toBeGreaterThan(0);
-    expect(await wheelOver(opener)).toBe(0);
-  },
-);
+describe("開いている間の、背後のページ（base.css、ADR-0045）", () => {
+  const behind = '<p style="block-size: 200vh">背後のページ</p>';
+
+  test.for(["1lh", "200vh"])(
+    "本文の高さが %s のとき、中でも背景でもホイールで動かず、キーボードでも動かない",
+    async (height) => {
+      await render(usage.replace("<p>", `<p style="block-size: ${height}">`) + behind);
+      /** 操作でページが動いた量を返し、先頭へ戻す */
+      const movedBy = async (operate: () => Promise<void>): Promise<number> => {
+        await operate();
+        await settled();
+        const { scrollY } = window;
+        window.scrollTo(0, 0);
+        return scrollY;
+      };
+      const wheelOver = async (target: typeof opener): Promise<void> => {
+        await userEvent.wheel(target, { delta: { y: 5000 } });
+      };
+      const pageDown = (): Promise<void> => userEvent.keyboard("{PageDown}");
+      if (!apple) expect(await movedBy(() => wheelOver(opener))).toBeGreaterThan(0);
+      expect(await movedBy(pageDown)).toBeGreaterThan(0);
+
+      await opener.click();
+      expect(await movedBy(() => wheelOver(dialog))).toBe(0);
+      expect(await movedBy(() => wheelOver(opener))).toBe(0);
+      expect(await movedBy(pageDown)).toBe(0);
+    },
+  );
+
+  // 画面のない実行では、Firefox と WebKit のスクロールバーは本文に重なり、場所を取らない
+  test.runIf(server.browser === "chromium")(
+    "スクロールバーが消えても、本文の幅は変わらない",
+    async () => {
+      await render(usage + behind);
+      const { width } = document.body.getBoundingClientRect();
+      expect(width).toBeLessThan(window.innerWidth);
+      await opener.click();
+      expect(document.body.getBoundingClientRect().width).toBe(width);
+    },
+  );
+});
 
 test.runIf(measuresLayoutShift)("描画しても、累積レイアウトシフトは 0（ADR-0021）", async () => {
   expect(await layoutShiftDuring(() => render(usage))).toBe(0);

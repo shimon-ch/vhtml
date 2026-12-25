@@ -60,7 +60,7 @@ describe("APG（Radio Group）", () => {
     await render(usage);
     await pressTab();
     await userEvent.keyboard("{ArrowUp}");
-    const last = server.browser === "webkit" ? system : dark;
+    const last = navigator.vendor.startsWith("Apple") ? system : dark;
     await expect.element(last).toHaveFocus();
     await expect.element(last).toBeChecked();
   });

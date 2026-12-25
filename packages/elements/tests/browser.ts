@@ -10,7 +10,6 @@ declare module "vite-plus/test/browser" {
     expand: (html: string) => Promise<string>;
     /** いまのポインタの位置でホイールを回す。`userEvent.wheel` は、背景に覆われた要素の上では回せない */
     wheel: (deltaY: number) => Promise<void>;
-    /** 一時的な確認用。覆われた要素の位置でも、そのまま押す */
     pressAt: (x: number, y: number) => Promise<void>;
   }
 }

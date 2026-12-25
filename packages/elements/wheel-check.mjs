@@ -4,28 +4,31 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { expand } from "./tests/expand.ts";
 
-const css = ["tokens", "base"].map((name) => readFileSync(`../css/src/${name}.css`, "utf8")).join("\n");
-const off = "dialog:modal, dialog::backdrop { overscroll-behavior: auto !important }";
-const rules = { current: "", none: off, lock: `${off} :root:has(dialog:modal) { overflow: hidden }` };
+const css = ["reset", "tokens", "base"].map((name) => readFileSync(`../css/src/${name}.css`, "utf8")).join("\n");
+const old = "html { scrollbar-gutter: auto } html:has(dialog:modal) { overflow: visible } dialog:modal { overscroll-behavior: contain } dialog::backdrop { overflow: hidden; overscroll-behavior: contain }";
+const rules = { new: "", old, nogutter: "html { scrollbar-gutter: auto }" };
 const body = async (long) => expand(`
 <button type="button" commandfor="notice" command="show-modal">開く</button>
 <vhtml-dialog id="notice"${long ? ' style="block-size: 300px"' : ""}>
   <span slot="title">お知らせ</span>
   <p${long ? ' style="block-size: 1500px"' : ""}>本文</p>
 </vhtml-dialog>
-<p style="block-size: 6000px">背後のページ</p>`);
+<p id="mid" style="block-size: 6000px; inline-size: 400px; margin-inline: auto">背後のページ</p>`);
 const bodies = { short: await body(false), long: await body(true) };
-let want = "?rule=current&dialog=closed&id=0";
+let want = "?rule=new&dialog=closed&id=0";
 let state = null;
 const html = (query) => {
   const { rule, dialog } = Object.fromEntries(new URLSearchParams(query));
   if (rule === "plain") return `<!doctype html><title>plain</title><h1 style="color:red">PLAIN TEXT</h1><p>vhtml を使わない、ただの文章</p>`;
   return `<!doctype html><html lang="ja"><meta charset="utf-8"><title>${rule} ${dialog}</title><style>${css}${rules[rule]}</style>${bodies[dialog === "long" ? "long" : "short"]}
 <script>
+const left = () => mid.getBoundingClientRect().left;
+scrollTo(0, 300);
+const closedLeft = left();
 if (${dialog !== "closed"}) notice.showModal();
 const report = async () => {
   const response = await fetch("/state", { method: "POST", body: JSON.stringify({
-    query: location.search, page: Math.round(scrollY), dialog: Math.round(notice.scrollTop),
+    query: location.search, page: Math.round(scrollY), dialog: Math.round(notice.scrollTop), shift: left() - closedLeft,
     chrome: [screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight], bar: innerWidth - document.documentElement.clientWidth,
   }) });
   const next = await response.text();
@@ -95,12 +98,12 @@ const measure = async (rule, dialog, act) => {
   }
   await wait(700);
   const after = state;
-  return `${after.query === want ? "" : "（ページが違う）"}ページ ${before.page}→${after.page} 中 ${before.dialog}→${after.dialog}`;
+  return `${after.query === want ? "" : "（ページが違う）"}ページ ${before.page}→${after.page} 中 ${before.dialog}→${after.dialog} 横のずれ ${after.shift} バー ${after.bar}`;
 };
 console.log(`- 窓 ${JSON.stringify(state.chrome)} スクロールバーの幅 ${state.bar}`);
-console.log(`- 閉じている、ページの上でホイール: ${await measure("current", "closed", "中")}`);
-console.log(`- 閉じている、PageDown: ${await measure("current", "closed", "PageDown")}`);
-for (const rule of ["current", "none", "lock"]) for (const dialog of ["short", "long"]) for (const act of ["中", "背景", "PageDown"]) {
+console.log(`- 閉じている、ページの上でホイール: ${await measure("new", "closed", "中")}`);
+console.log(`- 閉じている、PageDown: ${await measure("new", "closed", "PageDown")}`);
+for (const rule of ["old", "nogutter", "new"]) for (const dialog of ["short", "long"]) for (const act of ["中", "背景", "PageDown"]) {
   console.log(`- ${rule} ${dialog} ${act}: ${await measure(rule, dialog, act)}`);
 }
 if (mac) {
