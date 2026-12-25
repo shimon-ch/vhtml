@@ -12,7 +12,8 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright(),
+            // スクロールバーが場所を取る環境で確かめる（ADR-0045）。既定では隠れる
+            provider: playwright({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } }),
             // 3 つのブラウザで動かす（ADR-0044）
             instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
             commands: {

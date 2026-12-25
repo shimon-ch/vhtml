@@ -47,6 +47,20 @@ npm install @shimon-ch/vhtml-css
 }
 ```
 
+## ページのスクロール
+
+モーダルの `<dialog>` を開いている間は、背後のページを止める（ADR-0045）。そのときスクロールバーが消えても本文が横へずれないように、スクロールバーの場所をいつも空けている。その場所が要らなければ、`site` 層で戻す。
+
+```css
+@layer site {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
+```
+
+横のはみ出しを隠すときは、`body` に `overflow-x: hidden` ではなく `overflow-x: clip` を当てる。`hidden` だと、モーダルを開いている間、`position: sticky` の見出しなどが元の場所へ戻る。
+
 ## セレクタ
 
 要素と ARIA 状態にだけ当てる（`details[open]`、`[role="tab"][aria-selected="true"]` など）。クラスは使わない。見た目の変種は data 属性で表す（`button[data-variant="primary"]`）。
@@ -57,7 +71,7 @@ npm install @shimon-ch/vhtml-css
 
 ## 対応ブラウザ
 
-色を `light-dark()` で書いているので、Chrome 123、Edge 123、Firefox 120、Safari 17.5 以降が要る。それより新しい機能は、動きや角の丸みなど、なくても困らない見た目にだけ使っている。
+色を `light-dark()` で書いているので、Chrome 123、Edge 123、Firefox 120、Safari 17.5 以降が要る。それより新しい機能は、動きや角の丸み、モーダルの間にページを止めることなど、なくても使えるところにだけ使っている。
 
 Vite の既定のビルドは、これより古いブラウザも対象にして、`light-dark()` を変数の組に書き換える。書き換わると、スタイルシートに書いた `color-scheme` にしか色が追従しない。`style` 属性やスクリプトで `color-scheme` を変えるなら、対象を上の版に合わせ、書き換えを止める。
 

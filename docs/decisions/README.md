@@ -49,3 +49,4 @@
 | [0042](./0042-shared-component-checks.md) | コンポーネントに共通の約束は、1 つのテストで確かめる（0004 / 0009 を補い、0021 の一部を置換） |
 | [0043](./0043-no-empty-motion-package.md) | 中身のない motion パッケージを消す（0006 / 0015 の一部を置換） |
 | [0044](./0044-test-in-three-engines.md) | コンポーネントのテストを Chromium、Firefox、WebKit で動かす（0009 を補う） |
+| [0045](./0045-lock-page-scroll.md) | モーダルの間は、ページの側を動かなくする |
