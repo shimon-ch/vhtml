@@ -108,11 +108,11 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
 });
 
-describe("開いている間の、背後のページ（base.css、ADR-0045）", () => {
+describe("開いている間のスクロール（base.css、ADR-0045）", () => {
   const behind = '<p style="block-size: 200vh">背後のページ</p>';
 
   test.for(["1lh", "200vh"])(
-    "本文の高さが %s のとき、中でも背景でもホイールで動かず、キーボードでも動かない",
+    "本文の高さが %s のとき、背後のページは、中でも背景でもホイールで動かず、キーボードでも動かない",
     async (height) => {
       await render(usage.replace("<p>", `<p style="block-size: ${height}">`) + behind);
       /** 操作でページが動いた量を返し、先頭へ戻す */
@@ -138,9 +138,23 @@ describe("開いている間の、背後のページ（base.css、ADR-0045）", 
     },
   );
 
+  test("本文が画面より長くても、ホイールとキーボードで中を読み進められる", async () => {
+    await render(usage.replace("<p>", '<p style="block-size: 200vh">') + behind);
+    await opener.click();
+    await userEvent.hover(dialog, { force: true });
+    const box = dialog.element();
+    const operations = [() => commands.wheel(100), () => userEvent.keyboard("{PageDown}")];
+    for (const operate of operations) {
+      box.scrollTop = 0;
+      await operate();
+      await settled();
+      expect(box.scrollTop).toBeGreaterThan(0);
+    }
+  });
+
   // 画面のない実行では、Firefox と WebKit のスクロールバーは本文に重なり、場所を取らない
   test.runIf(server.browser === "chromium")(
-    "スクロールバーが消えても、本文の幅は変わらない",
+    "スクロールバーが消えても、背後のページの幅は変わらない",
     async () => {
       await render(usage + behind);
       const { width } = document.body.getBoundingClientRect();
