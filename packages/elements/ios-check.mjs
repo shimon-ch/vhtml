@@ -10,7 +10,13 @@ const port = 4466;
 const driver = mac
   ? spawn("safaridriver", ["--port", String(port)], { stdio: "inherit" })
   : spawn("/tmp/safari/cd/chromedriver-linux64/chromedriver", [`--port=${port}`], { stdio: "ignore" });
-await wait(1500);
+/** 起動したばかりのシミュレーターと同じ機械なので、準備ができるまで待つ */
+const deadline = Date.now() + 120_000;
+for (;;) {
+  try { await fetch(`http://localhost:${port}/status`, { signal: AbortSignal.timeout(10_000) }); break; }
+  catch (error) { if (Date.now() > deadline) throw error; await wait(500); }
+}
+console.log("ドライバーの準備ができた");
 const call = async (method, path, body) => {
   const response = await fetch(`http://localhost:${port}${path}`, {
     method,
@@ -96,7 +102,8 @@ await part("dialog の外側", async () => {
 });
 await part("背後のスクロール", async () => {
   const off = "dialog:modal, dialog::backdrop { overscroll-behavior: auto !important }";
-  const rules = { current: "", none: off, lock: `${off} :root:has(dialog:modal) { overflow: hidden !important }` };
+  const lock = `${off} html { scrollbar-gutter: stable } html:has(dialog:modal) { overflow: hidden !important }`;
+  const rules = { current: "", none: off, lock };
   const prepare = async (css, long) => {
     await open("pages/dialog.html");
     await run((extra, tallDialog) => {
@@ -135,6 +142,22 @@ await part("背後のスクロール", async () => {
     for (let count = 0; count < (long ? 5 : 2); count += 1) await swipeUp(200, bottom - 25, Math.min(200, bottom - top - 40));
     seen.中を払う = await state();
     say(`${name} ${long ? "長い" : "短い"}`, seen);
+  }
+  for (const [name, css] of Object.entries(rules)) {
+    await prepare(css, false);
+    await swipeUp(200, 600, 350);
+    await swipeUp(200, 600, 350);
+    const seen = { ページを払ったあと: [...await state(), await run(() => innerHeight)] };
+    await run(() => { document.querySelector("dialog").showModal(); });
+    await wait(400);
+    seen.開いた = [...await state(), await run(() => innerHeight)];
+    const [, , , bottom, , height] = await boxOf("dialog");
+    await swipeUp(200, Math.round((bottom + height) / 2) + 60, 150);
+    await swipeUp(200, Math.round((bottom + height) / 2) + 60, 150);
+    seen.背景を払う = await state();
+    await swipeUp(200, bottom - 25, 60);
+    seen.中を払う = await state();
+    say(`${name} 先にページを払ってから開く [ページ, 中, 高さ]`, seen);
   }
   await prepare(rules.lock, false);
   say("lock: 400px 送ってから開いて閉じたときのページの位置", await run(() => {

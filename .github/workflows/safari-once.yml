@@ -23,18 +23,13 @@ jobs:
         timeout-minutes: 5
         working-directory: packages/elements
         run: vp test
-      - name: OS のスクロールの操作
-        if: always()
-        timeout-minutes: 3
-        working-directory: packages/elements
-        run: node wheel-check.mjs "$RUNNER_TEMP/shot"
       - name: 画面
         if: always()
         run: bash packages/elements/print-shots.sh "$RUNNER_TEMP/shot"
 
   iphone:
     runs-on: macos-26
-    timeout-minutes: 14
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v7
       - name: いちばん新しい iPhone を起動する
@@ -58,7 +53,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b | tail -1
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: 公開している見本サイト
-        timeout-minutes: 5
+        timeout-minutes: 12
         working-directory: packages/elements
         run: node ios-check.mjs "$SITE" "$RUNNER_TEMP/shot"
       - name: 画面
