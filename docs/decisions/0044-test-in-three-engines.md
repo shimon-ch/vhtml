@@ -32,8 +32,10 @@ ADR-0009 は、テストを実ブラウザで動かすと決めたが、どの�
 
 ## 引き受ける制約
 
-- Playwright の WebKit は、Safari そのものではない。WebKit の開発中のソースに手を加えたもので、出荷されている Safari より新しい（[Playwright の文書](https://playwright.dev/docs/browsers#webkit)）。macOS と iOS に固有の動きも、Linux では確かめられない
-- 背後のスクロールを止めるテストは、Firefox では飛ばす。実際の操作と同じ経路を通す設定（`test.events.async.enabled`、[Bugzilla 1689546](https://bugzilla.mozilla.org/show_bug.cgi?id=1689546)）はあるが、有効にすると、キーを押したときに Playwright の Firefox が落ちる。そこで、キーを使わずに手で確かめた。`base.css` の規則があれば背後は動かず、外すと動く（2026-12-25、Firefox 162.0.1）
+- Playwright の WebKit は、Safari そのものではない。WebKit の開発中のソースに手を加えたもので、出荷されている Safari にまだない変更を含むことがある（[Playwright の文書](https://playwright.dev/docs/browsers#webkit)）。macOS と iOS に固有の動きも、Linux では確かめられない。2026-12-25 に 1 度だけ、操作の送り方を変えて、macOS の Safari 27.2 でも同じテストを動かした。違いが 3 つ見つかった
+  - 中身があふれていない要素の `overscroll-behavior` を無視する。モーダルの背後のページが動いたので、`base.css` を直した（ADR-0045）
+  - マウスで押したボタンに、フォーカスを当てない（dialog の仕様書）
+  - 既定の設定では、Tab がリンクとボタンに止まらない。Option+Tab なら止まる
 - 3 つのブラウザで、手元のディスクを約 900 MB 使う。コンポーネントのテストは約 4.5 秒から約 8 秒に、CI は 34〜54 秒から 68〜81 秒に延びる
 
 ## 却下した選択肢
