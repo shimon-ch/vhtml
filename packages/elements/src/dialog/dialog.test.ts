@@ -101,6 +101,7 @@ describe("APG（Dialog (Modal)）", () => {
 test("題の上と、閉じるボタンの下で、枠からの距離が揃う（base.css）", async () => {
   await render(usage);
   await opener.click();
+  await settled();
   const box = dialog.element().getBoundingClientRect();
   const title = dialog.getByRole("heading").element().getBoundingClientRect();
   const button = close.element().getBoundingClientRect();
