@@ -182,97 +182,31 @@ for (let i = 0; i < 4; i += 1) {
   shot(`calibrate-${i + 1}`);
 }
 
-await part("dialog", async () => {
-  await go("/vhtml/pages/dialog.html");
-  say("見本サイトの dialog", await settled());
-  await tap('button[command="show-modal"]');
-  say("開くボタンを押したあと", await settled());
-  shot("site-dialog-open");
-  await tap('dialog button[command="close"]');
-  say("閉じるボタンを押したあと", await settled());
-  await tap('button[command="show-modal"]');
-  const [, top] = await boxOf("dialog");
-  await tapAt(60, Math.max(40, top / 2));
-  say("もう一度開き、外側を押したあと（closedby なし）", await settled());
-});
-await part("閉じているとき", async () => {
-  await go(first);
-  await run("scrollTo(0, 300); 0");
-  await drag(200, 560, -250);
-  say("閉じているとき、下から上へ払ったあと（300 から）", await settled());
-});
-await part("背後のスクロール", async () => {
-  for (const rule of ["none", "old", "new"]) for (const dialog of ["short", "long"]) {
-    await go(`/test?rule=${rule}&dialog=${dialog}`);
-    await run("scrollTo(0, 300); 0");
-    await tap("#open");
-    await run('document.querySelector("dialog").scrollTop = 1e6; 0');
-    const seen = { はじめ: await settled() };
-    const [, top, , bottom] = await boxOf("dialog");
-    if (rule === "new") shot(`new-${dialog}-open`);
-    const short = ({ ページ, 見える所の上端, 中 }) => [ページ, 見える所の上端, 中];
-    await drag(200, bottom - 24, -220);
-    seen["中を上へ"] = short(await settled());
-    await run("scrollTo(0, 300); 0");
-    const below = Math.min(bottom + 110, seen.はじめ.高さ - 70);
-    await drag(200, below, -240);
-    seen["下の背景を上へ"] = short(await settled());
-    await run("scrollTo(0, 300); 0");
-    await drag(200, Math.max(60, top - 130), 240);
-    seen["上の背景を下へ"] = short(await settled());
-    say(`${rule} ${dialog} [ページ, 見える所の上端, 中]`, seen);
-  }
-});
-await part("先に払ってから開く", async () => {
+// 開いている間の、上下の帯の見え方を、規則ごとに撮り比べる
+await part("帯の見え方", async () => {
   for (const rule of ["old", "new"]) {
     await go(`/test?rule=${rule}&dialog=short`);
-    await drag(200, 600, -350);
-    await drag(200, 600, -350);
-    const seen = { 払ったあと: await settled() };
     await tap("#open");
-    seen.開いたあと = await settled();
-    if (rule === "new") shot("new-scrolled-open");
-    const [, top, , bottom] = await boxOf("dialog");
-    await drag(200, Math.min(bottom + 110, seen.開いたあと.高さ - 70), -240);
-    seen["背景を上へ"] = await settled();
-    await drag(200, Math.max(60, top - 130), 240);
-    seen["背景を下へ"] = await settled();
+    say(`${rule} 先頭で開いた`, await settled());
+    shot(`bars-${rule}-top`);
+    await go(`/test?rule=${rule}&dialog=short`);
+    await run("scrollTo(0, 300); 0");
+    await wait(400);
+    if (rule === "old") shot("bars-closed-300");
+    await tap("#open");
+    say(`${rule} 300 で開いた`, await settled());
+    shot(`bars-${rule}-300`);
     await run('document.querySelector("dialog").close(); 0');
-    seen.閉じたあと = await settled();
-    say(`${rule} 先に払ってから開く`, seen);
+    await wait(500);
+    shot(`bars-${rule}-300-closed-again`);
+    await go(`/test?rule=${rule}&dialog=short`);
+    await drag(200, 600, -350);
+    await settled();
+    if (rule === "old") shot("bars-closed-dragged");
+    await tap("#open");
+    say(`${rule} 払ってから開いた`, await settled());
+    shot(`bars-${rule}-dragged`);
   }
-});
-await part("popover", async () => {
-  await go("/vhtml/pages/popover.html");
-  await tap("button[popovertarget]");
-  say("popover を押したあと", await settled());
-  shot("site-popover-open");
-  await tap("button[popovertarget]");
-  say("popover をもう一度押したあと", await settled());
-  await tap("button[popovertarget]");
-  const [left, , , bottom] = await boxOf("h1");
-  await tapAt(left + 250, bottom - 10);
-  say("popover を開き、外側を押したあと", await settled());
-});
-await part("accordion", async () => {
-  await go("/vhtml/pages/accordion.html");
-  const opened = () => run('[...document.querySelectorAll("details")].map((d) => d.open)');
-  const seen = [await opened()];
-  await tap("summary", 1);
-  seen.push(await opened());
-  await tap("summary", 1);
-  seen.push(await opened());
-  say("accordion のはじめ、2 番目を押したあと、もう一度押したあと", seen);
-});
-await part("color-scheme", async () => {
-  await go("/vhtml/pages/color-scheme.html");
-  await tap('input[type=radio][value="dark"]');
-  const scheme = () => run("getComputedStyle(document.documentElement).colorScheme");
-  const seen = [await scheme()];
-  shot("site-color-scheme-dark");
-  await go("/vhtml/pages/color-scheme.html");
-  seen.push(await scheme());
-  say("暗いを選んだあと、読み込み直したあと", seen);
 });
 await gesture("done", 0, 0);
 if (mac) {
