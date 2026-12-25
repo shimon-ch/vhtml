@@ -49,7 +49,7 @@ const tapAt = async (x, y) => {
 };
 const swipeUp = async (x, y, by) => {
   await finger([{ type: "pointerMove", duration: 0, x, y }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 40 }, { type: "pointerMove", duration: 300, x, y: y - by }, { type: "pointerUp", button: 0 }]);
-  await wait(1300);
+  await wait(mac ? 1000 : 250);
 };
 /** 1 つの確認が失敗しても、残りを続ける */
 const part = async (name, check) => { try { await check(); } catch (error) { console.log(`- ${name}: 失敗 ${error.message}`); } };
@@ -95,44 +95,58 @@ await part("dialog の外側", async () => {
   say('closedby="any"。外側を押したあと開いている数', await opened());
 });
 await part("背後のスクロール", async () => {
-  const prepare = async (rules) => {
+  const off = "dialog:modal, dialog::backdrop { overscroll-behavior: auto !important }";
+  const rules = { current: "", none: off, lock: `${off} :root:has(dialog:modal) { overflow: hidden !important }` };
+  const prepare = async (css, long) => {
     await open("pages/dialog.html");
-    await run((keep) => {
+    await run((extra, tallDialog) => {
       const tall = document.createElement("p");
       tall.style.blockSize = "3000px";
       tall.textContent = "背後のページ";
       document.body.append(tall);
-      const dialog = document.querySelector("dialog");
-      dialog.style.blockSize = "300px";
-      const long = document.createElement("p");
-      long.style.blockSize = "900px";
-      long.textContent = "長い本文";
-      long.tabIndex = -1;
-      long.autofocus = true;
-      dialog.querySelector("h2").after(long);
-      if (!keep) {
-        const off = document.createElement("style");
-        off.textContent = "dialog:modal, dialog::backdrop { overscroll-behavior: auto !important }";
-        document.head.append(off);
+      if (tallDialog) {
+        const dialog = document.querySelector("dialog");
+        dialog.style.blockSize = "300px";
+        const text = document.createElement("p");
+        text.style.blockSize = "900px";
+        text.textContent = "長い本文";
+        text.tabIndex = -1;
+        text.autofocus = true;
+        dialog.querySelector("h2").after(text);
       }
+      const style = document.createElement("style");
+      style.textContent = extra;
+      document.head.append(style);
       scrollTo(0, 0);
-    }, rules);
+    }, css, long);
   };
-  const state = () => run(() => ({ page: Math.round(scrollY), dialog: Math.round(document.querySelector("dialog").scrollTop) }));
-  await prepare(true);
+  const state = () => run(() => [Math.round(scrollY), Math.round(document.querySelector("dialog").scrollTop)]);
+  await prepare("", false);
   await swipeUp(200, 500, 300);
-  say("閉じているとき、ページを払ったあと", await state());
-  for (const keep of [true, false]) {
-    await prepare(keep);
+  say("閉じているとき、ページを払ったあと [ページ, 中]", await state());
+  for (const [name, css] of Object.entries(rules)) for (const long of [false, true]) {
+    await prepare(css, long);
     await tap('button[command="show-modal"]');
-    const [left, top, right, bottom, , height] = await boxOf("dialog");
-    if (keep) await shot("ios-dialog-long");
-    say(`規則${keep ? "あり" : "なし"}。開いた直後`, { ...(await state()), box: [left, top, right, bottom, height] });
-    await swipeUp(200, Math.min(height - 40, bottom + 150), 120);
-    say(`規則${keep ? "あり" : "なし"}。背景を払ったあと`, await state());
-    for (let count = 0; count < 5; count += 1) await swipeUp(200, bottom - 30, 220);
-    say(`規則${keep ? "あり" : "なし"}。中を 5 回払ったあと`, await state());
+    const [, top, , bottom, , height] = await boxOf("dialog");
+    const seen = { はじめ: await state() };
+    await swipeUp(200, Math.round((bottom + height) / 2) + 60, 120);
+    seen.背景を払う = await state();
+    await run(() => { scrollTo(0, 0); });
+    for (let count = 0; count < (long ? 5 : 2); count += 1) await swipeUp(200, bottom - 25, Math.min(200, bottom - top - 40));
+    seen.中を払う = await state();
+    say(`${name} ${long ? "長い" : "短い"}`, seen);
   }
+  await prepare(rules.lock, false);
+  say("lock: 400px 送ってから開いて閉じたときのページの位置", await run(() => {
+    scrollTo(0, 400);
+    const dialog = document.querySelector("dialog");
+    const seen = [Math.round(scrollY)];
+    dialog.showModal();
+    seen.push(Math.round(scrollY), document.documentElement.getBoundingClientRect().width);
+    dialog.close();
+    seen.push(Math.round(scrollY));
+    return seen;
+  }));
 });
 await part("popover", async () => {
   await open("pages/popover.html");

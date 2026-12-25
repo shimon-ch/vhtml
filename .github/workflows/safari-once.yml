@@ -19,16 +19,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: sw_vers && safaridriver --version && sudo safaridriver --enable && mkdir -p "$RUNNER_TEMP/shot"
-      - name: 公開している見本サイト
-        if: always()
-        timeout-minutes: 3
-        working-directory: packages/elements
-        run: node site-check.mjs "$SITE" "$RUNNER_TEMP/shot"
-      - name: コンポーネントのテスト
-        if: always()
-        timeout-minutes: 5
-        working-directory: packages/elements
-        run: vp test
       - name: OS のスクロールの操作
         if: always()
         timeout-minutes: 3
@@ -39,7 +29,7 @@ jobs:
         run: bash packages/elements/print-shots.sh "$RUNNER_TEMP/shot"
 
   iphone:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +45,7 @@ jobs:
               if "iOS-" not in key: continue
               version = tuple(int(part) for part in key.split("iOS-")[1].split("-"))
               for device in devices:
-                  if device["name"] in ("iPhone 17", "iPhone 17e", "iPhone 18 Pro"): found.append((version, device["name"], device["udid"]))
+                  if device["name"] in ("iPhone 17", "iPhone 17 Pro", "iPhone 16"): found.append((version, device["name"], device["udid"]))
           found.sort()
           print(found[-1][2], found[-1][1], "iOS", ".".join(map(str, found[-1][0])))
           ')"

@@ -1,73 +1,112 @@
-// 一時的な確認: WebDriver ではホイールを回せないので、OS のスクロールの操作を Safari へ送り、背後のページが動かないかを見る
+// 一時的な確認: OS のスクロールとキーの操作を Safari へ送り、モーダルの背後のページが動くかを、規則ごとに見る
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { expand } from "./tests/expand.ts";
 
 const css = ["tokens", "base"].map((name) => readFileSync(`../css/src/${name}.css`, "utf8")).join("\n");
-const body = await expand(`
+const off = "dialog:modal, dialog::backdrop { overscroll-behavior: auto !important }";
+const rules = { current: "", none: off, lock: `${off} :root:has(dialog:modal) { overflow: hidden }` };
+const body = async (long) => expand(`
 <button type="button" commandfor="notice" command="show-modal">開く</button>
-<vhtml-dialog id="notice" style="block-size: 300px">
+<vhtml-dialog id="notice"${long ? ' style="block-size: 300px"' : ""}>
   <span slot="title">お知らせ</span>
-  <p style="block-size: 1500px">長い本文</p>
+  <p${long ? ' style="block-size: 1500px"' : ""}>本文</p>
 </vhtml-dialog>
-<p style="block-size: 6000px; background: repeating-linear-gradient(#ddd 0 100px, #fff 100px 200px)">背後のページ</p>`);
-const withoutRules = css.replaceAll("overscroll-behavior: contain;", "");
+<p style="block-size: 6000px">背後のページ</p>`);
+const bodies = { short: await body(false), long: await body(true) };
+let want = "?rule=current&dialog=closed&id=0";
 let state = null;
-const html = (query) => `<!doctype html><html lang="ja"><meta charset="utf-8"><title>${query}</title><style>${query.includes("norule") ? withoutRules : css}</style>${body}
+const html = (query) => {
+  const { rule, dialog } = Object.fromEntries(new URLSearchParams(query));
+  if (rule === "plain") return `<!doctype html><title>plain</title><h1 style="color:red">PLAIN TEXT</h1><p>vhtml を使わない、ただの文章</p>`;
+  return `<!doctype html><html lang="ja"><meta charset="utf-8"><title>${rule} ${dialog}</title><style>${css}${rules[rule]}</style>${bodies[dialog === "long" ? "long" : "short"]}
 <script>
-if (${query.includes("open")}) notice.showModal();
-const box = notice.getBoundingClientRect();
-const report = () => fetch("/state", { method: "POST", body: JSON.stringify({
-  query: ${JSON.stringify("")} + location.search, page: Math.round(scrollY), dialog: Math.round(notice.scrollTop),
-  chrome: [screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight],
-}) }).finally(() => setTimeout(report, 80));
+if (${dialog !== "closed"}) notice.showModal();
+const report = async () => {
+  const response = await fetch("/state", { method: "POST", body: JSON.stringify({
+    query: location.search, page: Math.round(scrollY), dialog: Math.round(notice.scrollTop),
+    chrome: [screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight], bar: innerWidth - document.documentElement.clientWidth,
+  }) });
+  const next = await response.text();
+  if (next === location.search) setTimeout(report, 50); else location.replace("/" + next);
+};
 report();
 </script>`;
+};
 createServer((request, response) => {
   if (request.url === "/state") {
     let text = "";
-    request.on("data", (part) => { text += part; }).on("end", () => { state = JSON.parse(text); response.end("ok"); });
+    request.on("data", (part) => { text += part; }).on("end", () => { state = JSON.parse(text); response.end(want); });
     return;
   }
   response.setHeader("content-type", "text/html; charset=utf-8");
-  response.end(request.url.startsWith("/?") ? html(request.url.slice(2)) : "");
+  response.end(request.url.startsWith("/?") ? html(request.url.slice(1)) : "");
 }).listen(4600);
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-writeFileSync("scroll.swift", `
+const mac = process.platform === "darwin";
+writeFileSync("send.swift", `
 import CoreGraphics
 import Foundation
-let a = CommandLine.arguments.dropFirst().compactMap { Double($0) }
-let at = CGPoint(x: a[0], y: a[1])
-CGWarpMouseCursorPosition(at)
-CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
-usleep(200_000)
-for _ in 0..<60 {
-  let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0)
-  e?.location = at
-  e?.post(tap: .cghidEventTap)
-  usleep(12_000)
+let a = CommandLine.arguments
+if a[1] == "key" {
+  let code = CGKeyCode(UInt16(a[2])!)
+  CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
+  usleep(40_000)
+  CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+} else {
+  let at = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
+  CGWarpMouseCursorPosition(at)
+  CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+  usleep(150_000)
+  for _ in 0..<40 {
+    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0)
+    e?.location = at
+    e?.post(tap: .cghidEventTap)
+    usleep(8_000)
+  }
 }
 `);
-if (process.platform !== "darwin") { console.log("予行: 状態の受け口だけ確かめる"); await wait(12000); console.log(JSON.stringify(state)); process.exit(0); }
-execFileSync("swiftc", ["-O", "scroll.swift", "-o", "scroll-tool"], { stdio: "inherit" });
-try { execFileSync("killall", ["Safari"], { stdio: "ignore" }); } catch { /* 動いていなければ、それでよい */ }
+if (mac) {
+  execFileSync("swiftc", ["-O", "send.swift", "-o", "send-tool"], { stdio: "inherit" });
+  try { execFileSync("killall", ["Safari"], { stdio: "ignore" }); } catch { /* 動いていなければ、それでよい */ }
+  await wait(1500);
+  execFileSync("open", ["-a", "Safari", `http://localhost:4600/${want}`]);
+}
+for (let i = 0; i < 300 && state === null; i += 1) await wait(100);
+if (state === null) { console.log("開けなかった"); process.exit(1); }
 await wait(1500);
-let run = 0;
-for (const [query, where] of [["closed", "center"], ["open", "center"], ["open", "backdrop"], ["open-norule", "center"], ["open-norule", "backdrop"]]) {
-  run += 1;
-  state = null;
-  execFileSync("open", ["-a", "Safari", `http://localhost:4600/?${query}&${run}`]);
-  for (let i = 0; i < 100 && !state?.query.startsWith(`?${query}&${run}`); i += 1) await wait(100);
-  await wait(700);
-  if (state === null) { console.log(`- ${query} ${where}: 開けなかった`); continue; }
+let id = 0;
+const measure = async (rule, dialog, act) => {
+  id += 1;
+  want = `?rule=${rule}&dialog=${dialog}&id=${id}`;
+  for (let i = 0; i < 100 && state.query !== want; i += 1) await wait(50);
+  await wait(500);
+  const before = state;
   const [x, y, , outerHeight, innerWidth, innerHeight] = state.chrome;
   const top = y + (outerHeight - innerHeight);
-  const point = where === "center" ? [x + innerWidth / 2, top + innerHeight / 2] : [x + 40, top + innerHeight - 40];
-  execFileSync("./scroll-tool", point.map((n) => String(Math.round(n))));
-  await wait(900);
-  console.log(`- ${query} の ${where} で回したあと: ${JSON.stringify(state)} 位置 ${point.map(Math.round)}`);
-  execFileSync("screencapture", ["-x", `${process.argv[2]}/wheel-${run}-${query}-${where}.png`]);
+  if (mac) {
+    if (act === "PageDown") execFileSync("./send-tool", ["key", "121"]);
+    else {
+      const point = act === "中" ? [x + innerWidth / 2, top + innerHeight / 2] : [x + 40, top + innerHeight - 40];
+      execFileSync("./send-tool", ["wheel", ...point.map((n) => String(Math.round(n)))]);
+    }
+  }
+  await wait(700);
+  const after = state;
+  return `${after.query === want ? "" : "（ページが違う）"}ページ ${before.page}→${after.page} 中 ${before.dialog}→${after.dialog}`;
+};
+console.log(`- 窓 ${JSON.stringify(state.chrome)} スクロールバーの幅 ${state.bar}`);
+console.log(`- 閉じている、ページの上でホイール: ${await measure("current", "closed", "中")}`);
+console.log(`- 閉じている、PageDown: ${await measure("current", "closed", "PageDown")}`);
+for (const rule of ["current", "none", "lock"]) for (const dialog of ["short", "long"]) for (const act of ["中", "背景", "PageDown"]) {
+  console.log(`- ${rule} ${dialog} ${act}: ${await measure(rule, dialog, act)}`);
+}
+if (mac) {
+  execFileSync("screencapture", ["-x", `${process.argv[2]}/wheel-last.png`]);
+  execFileSync("open", ["-a", "Safari", "http://localhost:4600/?rule=plain"]);
+  await wait(3000);
+  execFileSync("screencapture", ["-x", `${process.argv[2]}/plain.png`]);
 }
 process.exit(0);
