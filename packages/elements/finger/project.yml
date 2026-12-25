@@ -1,0 +1,24 @@
+# 一時的な確認用。main には入れない
+name: Finger
+options:
+  bundleIdPrefix: check.vhtml
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: check.vhtml.finger
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  Finger:
+    build:
+      targets:
+        Finger: [test]
+    test:
+      targets: [Finger]
