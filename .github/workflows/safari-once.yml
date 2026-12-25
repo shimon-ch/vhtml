@@ -1,6 +1,6 @@
 name: safari-once
 
-# 一時的な確認。出荷されている Safari で、コンポーネントのテストと見本サイトを 1 度だけ動かす。main には入れない
+# 一時的な確認。出荷されている Safari で、コンポーネントのテストと見本サイトを動かす。main には入れない
 on:
   push:
     branches: [claude/project-thread-c4zqup]
@@ -8,35 +8,65 @@ on:
 permissions:
   contents: read
 
+env:
+  SITE: https://shimon-ch.github.io/vhtml/
+
 jobs:
-  safari:
+  mac:
     runs-on: macos-26
-    timeout-minutes: 12
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - name: 版
-        run: |
-          sw_vers
-          safaridriver --version
-          sudo safaridriver --enable
+      - run: sw_vers && safaridriver --version && sudo safaridriver --enable && mkdir -p "$RUNNER_TEMP/shot"
       - name: 公開している見本サイト
         if: always()
-        timeout-minutes: 4
+        timeout-minutes: 3
         working-directory: packages/elements
-        run: node site-check.mjs https://shimon-ch.github.io/vhtml/ "$RUNNER_TEMP/shot"
+        run: node site-check.mjs "$SITE" "$RUNNER_TEMP/shot"
       - name: コンポーネントのテスト
         if: always()
-        timeout-minutes: 6
+        timeout-minutes: 5
         working-directory: packages/elements
         run: vp test
-      - uses: actions/upload-artifact@v7
+      - name: OS のスクロールの操作
         if: always()
-        with:
-          name: safari
-          path: |
-            ${{ runner.temp }}/shot
-            packages/elements/.vitest
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 3
+        timeout-minutes: 3
+        working-directory: packages/elements
+        run: node wheel-check.mjs "$RUNNER_TEMP/shot"
+      - name: 画面
+        if: always()
+        run: bash packages/elements/print-shots.sh "$RUNNER_TEMP/shot"
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+      - name: いちばん新しい iPhone を起動する
+        timeout-minutes: 6
+        run: |
+          sw_vers
+          sudo safaridriver --enable
+          read -r udid name <<< "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for key, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS-" not in key: continue
+              version = tuple(int(part) for part in key.split("iOS-")[1].split("-"))
+              for device in devices:
+                  if device["name"] in ("iPhone 17", "iPhone 17e", "iPhone 18 Pro"): found.append((version, device["name"], device["udid"]))
+          found.sort()
+          print(found[-1][2], found[-1][1], "iOS", ".".join(map(str, found[-1][0])))
+          ')"
+          echo "$name"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b | tail -1
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: 公開している見本サイト
+        timeout-minutes: 5
+        working-directory: packages/elements
+        run: node ios-check.mjs "$SITE" "$RUNNER_TEMP/shot"
+      - name: 画面
+        if: always()
+        run: bash packages/elements/print-shots.sh "$RUNNER_TEMP/shot"

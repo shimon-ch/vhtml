@@ -7,7 +7,7 @@ const safari = process.platform === "darwin";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
-    testTimeout: 30_000,
+    testTimeout: 12_000,
     browser: {
       enabled: true,
       headless: !safari,
@@ -30,6 +30,15 @@ export default defineConfig({
       instances: [{ browser: safari ? "safari" : "chrome" }],
       commands: {
         expand: (_context, html: string) => expand(html),
+        pressAt: async ({ browser }, x: number, y: number) => {
+          await browser
+            .action("pointer", { parameters: { pointerType: "mouse" } })
+            .move({ x: Math.round(x), y: Math.round(y) })
+            .down()
+            .pause(30)
+            .up()
+            .perform();
+        },
         wheel: () => {
           throw new Error("使わない");
         },

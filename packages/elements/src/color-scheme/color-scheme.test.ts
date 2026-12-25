@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { page, server, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, measuresLayoutShift, render, settled } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render, settled, pressTab } from "../../tests/browser.ts";
 import "./index.css";
 
 const usage = "<vhtml-color-scheme></vhtml-color-scheme>";
@@ -43,7 +43,7 @@ describe("JS なしで到達できる状態", () => {
 describe("APG（Radio Group）", () => {
   test("Tab で選択中のラジオへ移り、矢印キーで選択が隣へ移る", async () => {
     await render(usage);
-    await userEvent.tab();
+    await pressTab();
     await expect.element(system).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     await expect.element(light).toHaveFocus();
@@ -58,7 +58,7 @@ describe("APG（Radio Group）", () => {
 
   test("端で矢印キーを押すと反対の端へ移る。WebKit だけは端で止まる", async () => {
     await render(usage);
-    await userEvent.tab();
+    await pressTab();
     await userEvent.keyboard("{ArrowUp}");
     const last = server.browser === "webkit" ? system : dark;
     await expect.element(last).toHaveFocus();
@@ -102,12 +102,13 @@ describe("JS が足す強化", () => {
   });
 
   test("localStorage が遮断されていても、配色は選べる", async () => {
-    using _ = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
       throw new DOMException("遮断", "SecurityError");
     });
     await render(usage);
     await load();
     await dark.click();
+    vi.restoreAllMocks();
     expect(scheme()).toBe("dark");
   });
 

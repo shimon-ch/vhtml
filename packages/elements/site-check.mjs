@@ -65,6 +65,27 @@ await wait(350);
 say("Esc で閉じた", await browser.execute(() => !document.querySelector("dialog").open));
 say("閉じたあとのフォーカス", await focused());
 
+console.log("## 閉じたあとのフォーカス");
+for (const [page, selector] of [["dialog", 'button[command="show-modal"]'], ["popover", "button[popovertarget]"]]) {
+  for (const how of ["マウス", "キーボード"]) {
+    await open(`pages/${page}.html`);
+    if (how === "マウス") await (await browser.$(selector)).click();
+    else {
+      await browser.execute((css) => { document.querySelector(css).focus(); }, selector);
+      await browser.keys([Key.Enter]);
+    }
+    await wait(350);
+    const opened = await browser.execute(() => document.querySelectorAll("dialog:modal, :popover-open").length);
+    const inside = await focused();
+    await browser.keys([Key.Escape]);
+    await wait(350);
+    const closed = await browser.execute(() => document.querySelectorAll("dialog:modal, :popover-open").length === 0);
+    const after = await focused();
+    await browser.keys(mac ? [Key.Alt, Key.Tab] : [Key.Tab]);
+    say(`${page} を${how}で開いて Esc`, { opened, inside, closed, after, next: await focused() });
+  }
+}
+
 console.log("## popover");
 await open("pages/popover.html");
 await (await browser.$("button[popovertarget], button[command='toggle-popover']")).click();

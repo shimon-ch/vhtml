@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, measuresLayoutShift, render } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render, pressTab } from "../../tests/browser.ts";
 
 const tipFrom = (button: string): string => `
 <button type="button" ${button}>ヒント</button>
@@ -57,7 +57,7 @@ describe("APG（Disclosure の開閉と、Dialog の閉じ方）", () => {
 
   test("Tab で開くボタンへ移り、Enter と Space で開閉する", async () => {
     await render(tipFrom('popovertarget="tip"'));
-    await userEvent.tab();
+    await pressTab();
     await expect.element(opener).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect.element(tip).toBeVisible();
@@ -67,22 +67,22 @@ describe("APG（Disclosure の開閉と、Dialog の閉じ方）", () => {
 
   test("開いたあとの Tab は中へ移り、中を抜けると、開いたボタンの次へ移る", async () => {
     await render(menu);
-    await userEvent.tab();
+    await pressTab();
     await userEvent.keyboard("{Enter}");
-    await userEvent.tab();
+    await pressTab();
     await expect.element(page.getByRole("link", { name: "中のリンク" })).toHaveFocus();
-    await userEvent.tab();
+    await pressTab();
     await expect.element(page.getByRole("button", { name: "中のボタン" })).toHaveFocus();
-    await userEvent.tab();
+    await pressTab();
     await expect.element(page.getByRole("link", { name: "後ろのリンク" })).toHaveFocus();
     await expect.element(page.getByRole("link", { name: "中のリンク" })).toBeVisible();
   });
 
   test("中にフォーカスがあるときに Esc で閉じると、開いたボタンへフォーカスが戻る", async () => {
     await render(menu);
-    await userEvent.tab();
+    await pressTab();
     await userEvent.keyboard("{Enter}");
-    await userEvent.tab();
+    await pressTab();
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("button", { name: "開く" })).toHaveFocus();
     await expect.element(page.getByText("中のリンク")).not.toBeVisible();
@@ -100,7 +100,7 @@ describe('対応ブラウザが足す強化（popover="hint"）', () => {
     await render(hint);
     await page.getByRole("button", { name: "メニュー" }).click();
     // ボタンを押して開くと、メニューの外側を押したことになって閉じるので、キーボードで開く
-    await userEvent.tab();
+    await pressTab();
     await expect.element(opener).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect.element(tip).toBeVisible();

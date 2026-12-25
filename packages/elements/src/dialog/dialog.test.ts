@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { commands, page, server, userEvent } from "vite-plus/test/browser";
-import { layoutShiftDuring, measuresLayoutShift, render, settled } from "../../tests/browser.ts";
+import { layoutShiftDuring, measuresLayoutShift, render, settled, pressTab } from "../../tests/browser.ts";
 
 /** 開くボタンは利用者が書く。ダイアログの外の要素として、後ろにもボタンを置く */
 const usage = `
@@ -15,6 +15,11 @@ const opener = page.getByRole("button", { name: "開く" });
 const dialog = page.getByRole("dialog", { name: "お知らせ", includeHidden: true });
 const link = dialog.getByRole("link", { name: "詳しく" });
 const close = dialog.getByRole("button", { name: "閉じる" });
+
+const pressCenter = async (target: typeof opener): Promise<void> => {
+  const box = target.element().getBoundingClientRect();
+  await commands.pressAt(box.x + box.width / 2, box.y + box.height / 2);
+};
 
 describe("JS なしで到達できる状態", () => {
   test("開くボタンを押すと、題を名前に持つモーダルが開く", async () => {
@@ -48,27 +53,27 @@ describe("JS なしで到達できる状態", () => {
 test('参照タグに `closedby="any"` を書くと、外側を押しても閉じる。書かなければ閉じない', async () => {
   await render(usage);
   await opener.click();
-  await opener.click({ force: true });
+  await pressCenter(opener);
   await settled();
   await expect.element(dialog).toBeVisible();
 
   await render(usage.replace('id="notice"', 'id="notice" closedby="any"'));
   await opener.click();
-  await opener.click({ force: true });
+  await pressCenter(opener);
   await expect.element(dialog).not.toBeVisible();
 });
 
 describe("APG（Dialog (Modal)）", () => {
   test("開くと中の最初のフォーカスできる要素へ移り、閉じると開いたボタンへ戻る", async () => {
     await render(usage);
-    await userEvent.tab();
+    await pressTab();
     await userEvent.keyboard("{Enter}");
     await expect.element(link).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await expect.element(opener).toHaveFocus();
 
     await userEvent.keyboard("{Enter}");
-    await userEvent.tab();
+    await pressTab();
     await expect.element(close).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     await expect.element(opener).toHaveFocus();
@@ -87,7 +92,7 @@ describe("APG（Dialog (Modal)）", () => {
       await opener.click();
       const outside = new Set<Element | null>();
       for (let count = 0; count < 6; count += 1) {
-        await userEvent.tab({ shift: key === "Shift+Tab" });
+        await pressTab({ shift: key === "Shift+Tab" });
         const focused = document.activeElement;
         if (!dialog.element().contains(focused)) outside.add(focused);
       }
