@@ -161,9 +161,25 @@ const settled = async () => {
 };
 
 const first = `/test?rule=after&dialog=short`;
-if (mac) execFileSync("xcrun", ["simctl", "openurl", udid, `http://localhost:${port}${first}`], { stdio: "inherit" });
-else await tab.goto(`http://localhost:${port}${first}`);
-await until("最初のページ", 180_000, () => poller?.at === first);
+const arrived = (ms) => until("最初のページ", ms, () => poller?.at === first);
+if (mac) {
+  // 起動した直後は、Safari が応えないことがある。先に立ち上げ、開くまで頼み直す
+  for (let i = 1; ; i += 1) {
+    try {
+      execFileSync("xcrun", ["simctl", "launch", udid, "com.apple.mobilesafari"], { stdio: "ignore", timeout: 40_000 });
+      await wait(3000);
+      execFileSync("xcrun", ["simctl", "openurl", udid, `http://localhost:${port}${first}`], { stdio: "ignore", timeout: 40_000 });
+      await arrived(40_000);
+      break;
+    } catch (error) {
+      say(`${i} 回目は開けなかった`, String(error.message).slice(0, 80));
+      if (i === 5) throw error;
+    }
+  }
+} else {
+  await tab.goto(`http://localhost:${port}${first}`);
+  await arrived(20_000);
+}
 say("最初のページが開いた", await run("[innerWidth, innerHeight, navigator.userAgent]"));
 shot("start");
 const log = `${out}/xcodebuild.txt`;
