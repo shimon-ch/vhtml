@@ -1,0 +1,61 @@
+name: safari-once
+
+# 一時的な確認。iPhone のシミュレーターの Safari で、指の操作を試す。main には入れない
+on:
+  push:
+    branches: [claude/project-thread-c4zqup]
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    # Mac の実行機は空きが少ないので、2 種類に頼む
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: vp -C apps/site build
+      - name: iPhone を起動し、指を動かす道具を作る
+        timeout-minutes: 12
+        working-directory: packages/elements/finger
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+        run: |
+          sw_vers; uname -m; xcodebuild -version
+          read -r udid name <<< "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = []
+          for key, devices in json.load(sys.stdin)["devices"].items():
+              if "iOS-" not in key: continue
+              version = tuple(int(part) for part in key.split("iOS-")[1].split("-"))
+              for device in devices:
+                  if device["name"] in ("iPhone 17", "iPhone 17 Pro", "iPhone 16"): found.append((version, device["name"], device["udid"]))
+          found.sort()
+          print(found[-1][2], found[-1][1], "iOS", ".".join(map(str, found[-1][0])))
+          ')"
+          echo "$name"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          echo "DERIVED=$RUNNER_TEMP/derived" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP" && export PATH="$RUNNER_TEMP/xcodegen/bin:$PATH" || brew install --quiet xcodegen
+          xcodegen --version; xcodegen generate
+          date; xcodebuild build-for-testing -quiet -project Finger.xcodeproj -scheme Finger -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO
+          date; xcrun simctl bootstatus "$udid" -b | tail -1
+          date
+      - name: 指の操作
+        timeout-minutes: 12
+        working-directory: packages/elements
+        run: node finger-check.mjs ../../apps/site/dist "$RUNNER_TEMP/shot"
+      - name: 画面
+        if: always()
+        run: |
+          tail -40 "$RUNNER_TEMP/shot/xcodebuild.txt" || true
+          bash packages/elements/print-shots.sh "$RUNNER_TEMP/shot"
