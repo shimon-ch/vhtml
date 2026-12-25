@@ -108,32 +108,16 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
 });
 
-describe("背景の遷移（base.css）", () => {
-  /** いま動いている、不透明度の遷移の数。本体と背景が、それぞれ 1 つ持つ */
-  const fades = (): number =>
-    dialog
-      .element()
-      .getAnimations({ subtree: true })
-      .filter((it) => it instanceof CSSTransition && it.transitionProperty === "opacity").length;
-
-  test("開くとき、背景は色を変えずに、本体と一緒に濃くなる", async () => {
-    await render(usage);
-    const color = (): string => getComputedStyle(dialog.element(), "::backdrop").backgroundColor;
-    opener.element().dispatchEvent(new MouseEvent("click"));
-    const first = color();
-    expect(fades()).toBe(2);
-    await settled();
-    expect(first).toBe(color());
-  });
-
-  // Firefox と WebKit は、`<dialog>` を閉じるときの遷移を動かさず、すぐに消す
-  test.runIf(server.browser === "chromium")("閉じるとき、背景は本体と一緒に薄れる", async () => {
-    await render(usage);
-    await opener.click();
-    await settled();
-    close.element().dispatchEvent(new MouseEvent("click"));
-    expect(fades()).toBe(2);
-  });
+test("背景は、開いた瞬間から最後の濃さになっている（base.css、ADR-0046）", async () => {
+  await render(usage);
+  const look = (): string[] => {
+    const { backgroundColor, opacity } = getComputedStyle(dialog.element(), "::backdrop");
+    return [backgroundColor, opacity];
+  };
+  opener.element().dispatchEvent(new MouseEvent("click"));
+  const first = look();
+  await settled();
+  expect(first).toEqual(look());
 });
 
 describe("開いている間のスクロール（base.css、ADR-0045）", () => {

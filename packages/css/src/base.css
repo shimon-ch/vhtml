@@ -326,25 +326,9 @@ dialog[open],
   }
 }
 
-/* 色ではなく、不透明度を動かす。iOS の Safari は、開いた瞬間の背景の色を、画面の上下の帯に使い続ける。
-   透明な色から始めると、帯だけが明るく残る */
+/* 背景は動かさず、開いた瞬間から濃くする。透明から濃くすると、iOS の Safari で画面の上下の帯だけが明るく残る（ADR-0046） */
 dialog::backdrop {
   background: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
-  opacity: 0;
-  transition:
-    opacity 0.2s ease,
-    overlay 0.2s allow-discrete,
-    display 0.2s allow-discrete;
-}
-
-dialog[open]::backdrop {
-  opacity: 1;
-}
-
-@starting-style {
-  dialog[open]::backdrop {
-    opacity: 0;
-  }
 }
 
 [role="tab"][aria-selected="true"] {
@@ -359,7 +343,6 @@ dialog[open]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   details::details-content,
   dialog,
-  dialog::backdrop,
   [popover] {
     transition: none;
   }
