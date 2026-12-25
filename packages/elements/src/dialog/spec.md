@@ -33,7 +33,7 @@ Invoker Commands に対応していないブラウザ（下の「対応ブラウ
 対応ブラウザだけが足す強化:
 
 - 参照タグに `closedby="any"` を書くと `<dialog>` へ透過し、ダイアログの外側（`::backdrop`）を押しても閉じるようになる。対応していないブラウザでは属性が無視されるだけで、Esc、戻る操作、閉じるボタンでは変わらず閉じる（段階的強化）。テンプレートは `closedby` を書かないので、既定は `showModal()` の既定と同じく、Esc と戻る操作で閉じ、外側の押下では閉じない
-- `base.css` が `dialog` と `::backdrop` に不透明度、位置、背景色の遷移を当てており、開閉がアニメーションになる。未対応ブラウザでは即時に開閉するだけで、目的に差はない。`prefers-reduced-motion: reduce` では遷移を切る
+- `base.css` が `dialog` に不透明度と位置、`::backdrop` に不透明度の遷移を当てており、開閉がアニメーションになる。閉じるときに動くのは Chromium だけで、Firefox と WebKit ではすぐに消える（2026-12-25 に確認）。目的に差はない。`prefers-reduced-motion: reduce` では遷移を切る
 
 ### 出力の根要素
 

@@ -326,17 +326,24 @@ dialog[open],
   }
 }
 
+/* 色ではなく、不透明度を動かす。iOS の Safari は、開いた瞬間の背景の色を、画面の上下の帯に使い続ける。
+   透明な色から始めると、帯だけが明るく残る */
 dialog::backdrop {
   background: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
+  opacity: 0;
   transition:
-    background 0.2s ease,
+    opacity 0.2s ease,
     overlay 0.2s allow-discrete,
     display 0.2s allow-discrete;
 }
 
+dialog[open]::backdrop {
+  opacity: 1;
+}
+
 @starting-style {
   dialog[open]::backdrop {
-    background: rgb(0 0 0 / 0);
+    opacity: 0;
   }
 }
 
