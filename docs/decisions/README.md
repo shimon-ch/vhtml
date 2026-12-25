@@ -50,3 +50,4 @@
 | [0043](./0043-no-empty-motion-package.md) | 中身のない motion パッケージを消す（0006 / 0015 の一部を置換） |
 | [0044](./0044-test-in-three-engines.md) | コンポーネントのテストを Chromium、Firefox、WebKit で動かす（0009 を補う） |
 | [0045](./0045-lock-page-scroll.md) | モーダルの間は、ページの側を動かなくする |
+| [0046](./0046-no-backdrop-fade.md) | モーダルの背景は動かさず、開いた瞬間から濃くする |

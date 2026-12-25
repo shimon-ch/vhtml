@@ -108,6 +108,18 @@ test("題の上と、閉じるボタンの下で、枠からの距離が揃う�
   expect(title.top - box.top).toBeCloseTo(box.bottom - button.bottom, 1);
 });
 
+test("背景は、開いた瞬間から最後の濃さになっている（base.css、ADR-0046）", async () => {
+  await render(usage);
+  const look = (): string[] => {
+    const { backgroundColor, opacity } = getComputedStyle(dialog.element(), "::backdrop");
+    return [backgroundColor, opacity];
+  };
+  opener.element().dispatchEvent(new MouseEvent("click"));
+  const first = look();
+  await settled();
+  expect(first).toEqual(look());
+});
+
 describe("開いている間のスクロール（base.css、ADR-0045）", () => {
   const behind = '<p style="block-size: 200vh">背後のページ</p>';
 

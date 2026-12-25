@@ -326,18 +326,9 @@ dialog[open],
   }
 }
 
+/* 背景は動かさず、開いた瞬間から濃くする。透明から濃くすると、iOS の Safari で画面の上下の帯だけが明るく残る（ADR-0046） */
 dialog::backdrop {
   background: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
-  transition:
-    background 0.2s ease,
-    overlay 0.2s allow-discrete,
-    display 0.2s allow-discrete;
-}
-
-@starting-style {
-  dialog[open]::backdrop {
-    background: rgb(0 0 0 / 0);
-  }
 }
 
 [role="tab"][aria-selected="true"] {
@@ -352,7 +343,6 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   details::details-content,
   dialog,
-  dialog::backdrop,
   [popover] {
     transition: none;
   }
